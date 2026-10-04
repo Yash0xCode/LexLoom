@@ -1,0 +1,514 @@
+"""
+Case service — orchestrates AI calls for case creation, chat, plans, and documents.
+Uses the LexLoom Phase 5 hybrid RAG pipeline (BM25 + Qdrant + RRF) for retrieval.
+Falls back to the legacy DB keyword retriever when indices are not yet built.
+"""
+
+import json
+import logging
+import os
+import re
+from typing import Any, Dict, List, Optional
+from sqlalchemy.orm import Session
+
+from app.models.case import Case
+from app.models.case_question import CaseQuestion
+from app.models.action_plan import ActionPlan
+from app.models.document import Document
+from app.models.ai_chat import AISession, ChatMessageModel
+from app.schemas.case import ChatResponse
+from app.ai.classifier import analyze_and_classify_legal_matter
+from app.ai.rag.retriever import retrieve_relevant_legal_sources
+
+logger = logging.getLogger(__name__)
+
+
+def _persist_ai_turn(db: Session, case: Case, user_text: str, result: Any) -> None:
+    """Persist canonical RAG turns in the existing AI session tables."""
+    session = (
+        db.query(AISession)
+        .filter(AISession.case_id == str(case.id), AISession.user_id == str(case.user_id))
+        .order_by(AISession.created_at.asc())
+        .first()
+    )
+    if session is None:
+        session = AISession(
+            user_id=str(case.user_id),
+            case_id=str(case.id),
+            title=case.title or "Legal Case Chat",
+        )
+        db.add(session)
+        db.flush()
+
+    citations = [
+        {
+            "act": citation.act,
+            "section": citation.section_number,
+            "title": citation.section_title,
+            "source_url": citation.source_url,
+        }
+        for citation in result.citations
+    ]
+    metadata = {
+        "grounding_status": result.grounding_status,
+        "citation_validation": result.citation_validation,
+        "grounding_warnings": result.grounding_warnings,
+    }
+    db.add(ChatMessageModel(session_id=session.id, sender="user", message_text=user_text))
+    db.add(
+        ChatMessageModel(
+            session_id=session.id,
+            sender="assistant",
+            message_text=result.answer,
+            retrieved_sources={"sources": result.retrieval_results, **metadata},
+            verified_citations={"citations": citations, **metadata},
+        )
+    )
+    db.flush()
+
+
+def _get_rag_context(
+    query: str,
+    domain: Optional[str] = None,
+    top_k: int = 5,
+    db: Optional[Session] = None,
+    case_id: Optional[str] = None,
+    user_id: Optional[str] = None,
+    include_evidence: bool = False,
+) -> tuple[str, List[Dict[str, Any]]]:
+    """
+    Retrieve legal context using the Phase 5 hybrid pipeline (BM25 + Qdrant + RRF).
+    Falls back to the legacy SQLAlchemy keyword retriever if the hybrid index is not ready.
+
+    Returns: (rag_context_str, raw_chunks_list)
+    """
+    # --- Try Phase 5 hybrid retriever first ---
+    try:
+        from app.ai.rag.hybrid_retriever import get_hybrid_retriever
+        from app.ai.rag.bm25_retriever import get_bm25_index
+
+        bm25 = get_bm25_index()
+        if bm25.ready:
+            retriever = get_hybrid_retriever()
+            chunks = retriever.retrieve(
+                query,
+                top_k=top_k,
+                mode="hybrid",
+                domain_filter=domain,
+            )
+
+            # Optionally add case-private evidence
+            if include_evidence and case_id and user_id:
+                try:
+                    ev_chunks = retriever.retrieve_case_evidence(
+                        query, case_id=case_id, user_id=user_id, top_k=3
+                    )
+                    chunks = list(chunks) + list(ev_chunks)
+                except Exception:
+                    pass
+
+            if chunks:
+                raw = [
+                    {
+                        "id": c.chunk_id,
+                        "title": c.title,
+                        "chunk_text": c.chunk_text,
+                        "source_url": c.source_url,
+                        "metadata": {
+                            "act_name": c.act_name,
+                            "section_number": c.section_number,
+                            "section_title": c.section_title,
+                            "domain": c.domain,
+                        },
+                        "distance": 1.0 - c.rrf_score,
+                    }
+                    for c in chunks
+                ]
+                ctx = "\n\n".join(
+                    f"[{c.act_name} Section {c.section_number}: {c.section_title}]\n{c.chunk_text[:600]}"
+                    for c in chunks[:top_k]
+                )
+                return ctx, raw
+    except Exception as e:
+        logger.debug("Hybrid retriever unavailable, falling back to DB retriever: %s", e)
+
+    # --- Fallback: legacy SQLAlchemy keyword retriever (when index not built) ---
+    if db is not None:
+        try:
+            chunks = retrieve_relevant_legal_sources(db=db, query=query, domain=domain, top_k=top_k)
+            ctx = "\n".join(
+                f"[Source: {c.get('title', 'Unknown')}]\n{c.get('chunk_text', '')}"
+                for c in chunks
+            )
+            return ctx, chunks
+        except Exception as e:
+            logger.warning("DB keyword retriever also failed: %s", e)
+
+    return "", []
+
+
+
+def classify_and_create_case(db: Session, user_id: str, initial_issue: str, location: str | None = None) -> Case:
+    """
+    Create a new case using the 11-Phase Legal Reasoning Engine.
+
+    1. Calls the AI classifier to determine the legal domain and issue.
+    2. Persists the Case row with all fields.
+    3. Stores the initial user message as the first CaseQuestion.
+    4. Automatically generates the structured Action Plan.
+    5. Automatically generates the Draft Document (if applicable).
+    """
+    # 1. Advanced Analysis & Classification with RAG Context
+    rag_context, context_chunks = _get_rag_context(
+        query=initial_issue, top_k=3, db=db
+    )
+    analysis = analyze_and_classify_legal_matter(user_input=initial_issue, rag_context=rag_context)
+
+    # 2. Persist Case with all spec-required fields
+    case = Case(
+        user_id=user_id,
+        title=analysis.primary_domain_display,
+        description=initial_issue,
+        domain=analysis.primary_domain,
+        issue=analysis.primary_legal_issue,
+        subcategory=analysis.subcategory,
+        urgency=analysis.urgency,
+        location=location,
+        status="ACTIVE",
+        summary=initial_issue,
+    )
+    db.add(case)
+    db.commit()
+    db.refresh(case)
+
+    # 3. Store initial question
+    first_msg = CaseQuestion(case_id=case.id, question=initial_issue, role="user")
+    db.add(first_msg)
+
+    # 4. Generate & Attach Structured Action Plan
+    steps = [
+        {
+            "step": 1,
+            "title": "Immediate Evidence Preservation",
+            "description": analysis.immediate_preservation_step,
+            "status": "PENDING",
+        },
+        {
+            "step": 2,
+            "title": "Statutory Notice or Communication",
+            "description": analysis.communication_or_notice_step,
+            "status": "PENDING",
+        },
+        {
+            "step": 3,
+            "title": "Filing with Regulatory / Judicial Authority",
+            "description": analysis.statutory_authority_or_court_step,
+            "status": "PENDING",
+        },
+        {
+            "step": 4,
+            "title": "Time-Sensitive Limitation Actions",
+            "description": analysis.time_sensitive_actions,
+            "status": "PENDING",
+        },
+        {
+            "step": 5,
+            "title": "Escalation & Enforcement Roadmap",
+            "description": analysis.escalation_path,
+            "status": "PENDING",
+        },
+    ]
+
+    plan = ActionPlan(
+        case_id=case.id,
+        steps=steps,
+        status="generated",
+    )
+    db.add(plan)
+
+    # 5. Generate & Attach Draft Document (if created by classifier)
+    if analysis.legal_notice:
+        content = (
+            f"SUBJECT: {analysis.legal_notice.subject}\n\n"
+            f"{analysis.legal_notice.notice_text}"
+        )
+        doc = Document(
+            case_id=case.id,
+            doc_type="legal_notice",
+            content=content,
+        )
+        db.add(doc)
+
+    db.commit()
+    return case
+
+
+def handle_chat(db: Session, case: Case, message: str) -> ChatResponse:
+    """
+    Handle a single chat turn:
+    Analyzes case domain, question context, and returns tailored Indian legal guidance.
+    """
+    from app.ai.rag.pipeline import run_rag_pipeline
+
+    result = run_rag_pipeline(
+        query=message,
+        case_id=str(case.id),
+        user_id=str(case.user_id),
+        include_case_evidence=True,
+        top_k=8,
+    )
+    ai_text = result.answer
+    sources = [
+        {
+            "title": citation.act,
+            "act": citation.act,
+            "section": citation.section_number,
+            "source_url": citation.source_url,
+        }
+        for citation in result.citations
+    ]
+
+    _persist_ai_turn(db, case, message, result)
+    # Persist assistant turn in the existing case conversation table
+    ai_msg = CaseQuestion(case_id=case.id, question=ai_text, role="assistant")
+    db.add(ai_msg)
+    db.commit()
+
+    return ChatResponse(
+        response=ai_text,
+        reply=ai_text,
+        sources=sources,
+        citations=[
+            {"act": citation.act, "section": citation.section_number, "source_url": citation.source_url}
+            for citation in result.citations
+        ],
+        follow_up_questions=[],
+        grounding_status=result.grounding_status,
+        grounding_warnings=result.grounding_warnings,
+    )
+
+
+
+def handle_chat_stream(db: Session, case: Case, message: str):
+    """
+    Handle a single chat turn as an SSE stream.
+    """
+    from app.ai.rag.pipeline import run_rag_pipeline
+
+    result = run_rag_pipeline(
+        query=message,
+        case_id=str(case.id),
+        user_id=str(case.user_id),
+        include_case_evidence=True,
+        top_k=8,
+    )
+    sources = [
+        {
+            "title": citation.act,
+            "section": citation.section_number,
+            "source_url": citation.source_url,
+        }
+        for citation in result.citations
+    ]
+
+    # Yield sources first
+    yield f"data: {json.dumps({'type': 'sources', 'sources': sources})}\n\n"
+
+    # Stream the canonical grounded answer in small chunks for the existing SSE client.
+    full_response = ""
+    words = result.answer.split(" ")
+    for index, word in enumerate(words):
+        chunk = word + (" " if index < len(words) - 1 else "")
+        full_response += chunk
+        yield f"data: {json.dumps({'type': 'chunk', 'text': chunk})}\n\n"
+
+    ai_msg = CaseQuestion(case_id=case.id, question=full_response, role="assistant")
+    _persist_ai_turn(db, case, message, result)
+    db.add(ai_msg)
+    db.commit()
+
+
+def generate_action_plan_with_llm(db: Session, case: Case) -> ActionPlan:
+    """
+    Generate an action plan using LLM or structured classification.
+    """
+    plan = db.query(ActionPlan).filter(ActionPlan.case_id == case.id).first()
+    if plan:
+        return plan
+
+    steps = _llm_generate_action_plan(db, case)
+
+    plan = ActionPlan(
+        case_id=case.id,
+        steps=steps,
+        status="generated",
+    )
+    db.add(plan)
+    db.commit()
+    db.refresh(plan)
+    return plan
+
+
+def _llm_generate_action_plan(db: Session, case: Case) -> list[dict]:
+    """Call LLM or generate domain-calibrated action plan steps."""
+    from app.ai.llm.client import LLMClient
+    from app.ai.prompts.templates import ACTION_PLAN_PROMPT
+    import asyncio
+    
+    context_chunks = retrieve_relevant_legal_sources(db=db, query=case.issue or case.description or "", domain=case.domain, top_k=3)
+    rag_context = "\n".join(
+        f"[Source: {c.get('title', 'Unknown')}]\n{c.get('chunk_text', '')}"
+        for c in context_chunks
+    )
+
+    prompt = ACTION_PLAN_PROMPT.format(
+        domain=case.domain or "unknown",
+        issue=case.issue or "unknown",
+        summary=case.description or case.summary or "No summary",
+        evidence_summary="No evidence uploaded yet.",
+    )
+    prompt += f"\n\nLegal Context from Database:\n{rag_context if rag_context else 'None provided.'}"
+    
+    try:
+        client = LLMClient()
+        response_text = asyncio.run(
+            client.complete(
+                messages=[{"role": "user", "content": prompt}],
+                step="action_plan",
+                case_id=str(case.id)
+            )
+        )
+        start = response_text.find("[")
+        end = response_text.rfind("]") + 1
+        if start >= 0 and end > start:
+            steps = json.loads(response_text[start:end])
+            for s in steps:
+                s.setdefault("status", "PENDING")
+            return steps
+    except Exception as e:
+        logger.warning("LLM action plan generation failed: %s", e)
+
+    # Fallback to analysis from classifier (which now also uses LLM)
+    analysis = analyze_and_classify_legal_matter(case.description or case.summary or case.issue or "", rag_context=rag_context)
+    return [
+        {"step": 1, "title": "Immediate Preservation", "description": analysis.immediate_preservation_step, "status": "PENDING"},
+        {"step": 2, "title": "Communication or Notice", "description": analysis.communication_or_notice_step, "status": "PENDING"},
+        {"step": 3, "title": "Statutory Authority / Court", "description": analysis.statutory_authority_or_court_step, "status": "PENDING"},
+        {"step": 4, "title": "Time-Sensitive Actions", "description": analysis.time_sensitive_actions, "status": "PENDING"},
+        {"step": 5, "title": "Escalation & Enforcement", "description": analysis.escalation_path, "status": "PENDING"},
+    ]
+
+
+def generate_document_with_llm(db: Session, case: Case, doc_type: str = "complaint") -> Document:
+    """
+    Generate a legal document draft using LLM or structured classification.
+    """
+    from app.ai.llm.client import LLMClient
+    from app.ai.prompts.templates import DOCUMENT_DRAFT_PROMPT
+    from app.models.evidence import Evidence
+    import asyncio
+
+    content = ""
+    try:
+        rag_context, context_chunks = _get_rag_context(
+            query=case.issue or case.description or "",
+            domain=case.domain,
+            top_k=6,
+            db=db,
+            case_id=str(case.id),
+            user_id=str(case.user_id),
+            include_evidence=True,
+        )
+        
+        evidence_items = db.query(Evidence).filter(Evidence.case_id == case.id).all()
+        evidence_summary = "\n".join(
+            f"- {e.file_name}: {(e.extracted_text or '')[:200]}" for e in evidence_items
+        ) if evidence_items else "No evidence uploaded yet."
+
+        prompt = DOCUMENT_DRAFT_PROMPT.format(
+            doc_type=doc_type,
+            domain=case.domain or "unknown",
+            issue=case.issue or "unknown",
+            summary=case.description or case.summary or "No summary",
+            evidence_summary=evidence_summary,
+        )
+        prompt += (
+            "\n\nUse only the following retrieved legal context and preserve its source "
+            "references in the draft. Do not invent sections or authorities:\n"
+            f"{rag_context if rag_context else 'No verified legal context was retrieved.'}"
+        )
+
+        client = LLMClient()
+        content = asyncio.run(
+            client.complete(
+                messages=[{"role": "user", "content": prompt}],
+                step="document_draft",
+                case_id=str(case.id)
+            )
+        )
+    except Exception as e:
+        logger.warning("LLM document generation failed: %s", e)
+        content = _fallback_document(case, doc_type)
+
+    doc = Document(
+        case_id=case.id,
+        doc_type=doc_type,
+        content=content,
+    )
+    db.add(doc)
+    db.commit()
+    db.refresh(doc)
+    return doc
+
+
+def _fallback_document(case: Case, doc_type: str) -> str:
+    """Dynamic domain-aware document draft."""
+    analysis = analyze_and_classify_legal_matter(case.description or case.summary or case.issue or "")
+    if analysis.legal_notice:
+        return f"""{analysis.legal_notice.title}
+{'=' * 50}
+
+SUBJECT: {analysis.legal_notice.subject}
+
+{analysis.legal_notice.notice_text}
+
+---
+DISCLAIMER: This is an AI-generated draft prepared by Nyaya Saathi.
+It is for informational purposes and should be reviewed before formal submission.
+"""
+
+    return f"""DRAFT {doc_type.upper()}
+{'=' * 40}
+
+SUBJECT: {case.issue or 'Legal Matter'}
+
+Date: [Date]
+To: [Opposite Party / Authority Name and Address]
+From: [Your Name and Address]
+
+Dear Sir/Madam,
+
+I am writing to formally bring to your attention the following matter:
+
+{case.description or case.summary or 'Please provide case details.'}
+
+Legal Domain: {case.domain or 'General Civil'}
+Applicable Law: {case.issue or 'Statutory provisions'}
+
+I request your immediate attention to this matter and a resolution within 15 days.
+
+Sincerely,
+[Your Name]
+[Your Contact Information]
+
+---
+DISCLAIMER: This is an AI-generated draft prepared by Nyaya Saathi.
+"""
+
+
+def generate_action_plan(db: Session, case: Case) -> ActionPlan:
+    return generate_action_plan_with_llm(db, case)
+
+
+def generate_document_draft(db: Session, case: Case) -> Document:
+    return generate_document_with_llm(db, case, "legal_notice")

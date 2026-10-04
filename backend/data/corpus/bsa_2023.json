@@ -1,0 +1,53 @@
+{
+  "act_name": "Bharatiya Sakshya Adhiniyam",
+  "short_name": "BSA",
+  "year": 2023,
+  "jurisdiction": "India",
+  "domain": "evidence_law",
+  "authority": "All Courts in India",
+  "source_url": "https://www.indiacode.nic.in/handle/123456789/19662",
+  "sections": [
+    {
+      "chapter": "Chapter I — Preliminary",
+      "section_number": "2",
+      "title": "Definitions",
+      "text": "In this Adhiniyam, unless the context otherwise requires— (1) 'document' includes— (a) a map, plan, graph or diagram; (b) a photograph; (c) any disc, tape, soundtrack or other device in which sounds or other data (not being visual images) are embodied so as to be capable (with or without the aid of some other equipment) of being reproduced therefrom; (d) any film, negative, tape, disc or other device in which one or more visual images are embodied so as to be capable (with or without the aid of some other equipment) of being reproduced therefrom; (e) any device by means of which information is recorded or stored and from which sound or visual images or information can be reproduced; (2) 'evidence' means and includes— (1) all statements which the Court permits or requires to be made before it by witnesses, in relation to matters of fact under inquiry; such statements are called oral evidence; (2) all documents including electronic records produced for the inspection of the Court; such documents are called documentary evidence.",
+      "metadata": { "domain": "evidence_law", "type": "definition", "formerly": "IEA Section 3" }
+    },
+    {
+      "chapter": "Chapter II — Relevancy of Facts",
+      "section_number": "9",
+      "title": "Facts necessary to explain or introduce relevant facts",
+      "text": "Facts necessary to explain or introduce a fact in issue or relevant fact, or which support or rebut an inference suggested by a fact in issue or relevant fact, or which establish the identity of any thing or person whose identity is relevant, or fix the time or place at which any fact in issue or relevant fact happened, or which show the relation of parties by whom any such fact was transacted, are relevant in so far as they are necessary for that purpose.",
+      "metadata": { "domain": "evidence_law", "type": "relevancy" }
+    },
+    {
+      "chapter": "Chapter IV — Oral Evidence",
+      "section_number": "57",
+      "title": "Oral evidence must be direct",
+      "text": "Oral evidence must, in all cases whatever, be direct; that is to say— (a) if it refers to a fact which could be seen, it must be the evidence of a witness who says he saw it; (b) if it refers to a fact which could be heard, it must be the evidence of a witness who says he heard it; (c) if it refers to a fact which could be perceived by any other sense or in any other manner, it must be the evidence of a witness who says he perceived it by that sense or in that manner; (d) if it refers to an opinion or to the grounds on which that opinion is held, it must be the evidence of the person who holds that opinion on those grounds.",
+      "metadata": { "domain": "evidence_law", "type": "oral_evidence" }
+    },
+    {
+      "chapter": "Chapter V — Documentary Evidence",
+      "section_number": "61",
+      "title": "Electronic records",
+      "text": "Contents of electronic records may be proved in accordance with the provisions of Section 63. An electronic record shall be deemed to be a document. Electronic records include: WhatsApp messages, emails, SMS, digital photographs, video recordings, and digital payment records. A printout of an electronic record (or a copy stored in electronic form) produced from a computer or digital device may be admissible as documentary evidence if accompanied by a certificate under Section 63.",
+      "metadata": { "domain": "evidence_law", "type": "electronic_evidence", "formerly": "IEA Section 65A" }
+    },
+    {
+      "chapter": "Chapter V — Documentary Evidence",
+      "section_number": "63",
+      "title": "Admissibility of electronic records",
+      "text": "Notwithstanding anything contained in this Adhiniyam, any information contained in an electronic record which is printed on a paper, stored, recorded or copied in optical or magnetic media produced by a computer (hereinafter referred to as the computer output) shall be deemed to be also a document, if the conditions mentioned in this section are satisfied in relation to the information and computer in question and shall be admissible in any proceedings, without further proof or production of the original, as evidence of any contents of the original or of any fact stated therein of which direct evidence would be admissible. Requirements: A certificate signed by a responsible official who has lawful control over the operation of the relevant device must state that the electronic record was produced by the computer during ordinary use. WhatsApp chats, screenshots, audio recordings, and UPI transaction records are admissible if accompanied by such a certificate.",
+      "metadata": { "domain": "evidence_law", "type": "electronic_evidence", "formerly": "IEA Section 65B", "practical_note": "Certificate required for electronic records" }
+    },
+    {
+      "chapter": "Chapter VI — When Facts Need Not Be Proved",
+      "section_number": "88",
+      "title": "Burden of proof",
+      "text": "The burden of proof in a suit or proceeding lies on that person who would fail if no evidence at all were given on either side. The burden of proof as to any particular fact lies on that person who wishes the Court to believe in its existence, unless it is provided by any law that the proof of that fact shall lie on any particular person.",
+      "metadata": { "domain": "evidence_law", "type": "burden_of_proof" }
+    }
+  ]
+}

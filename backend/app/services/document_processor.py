@@ -1,0 +1,240 @@
+"""
+LexLoom Document Processing Pipeline:
+Upload Validation -> Storage -> PyMuPDF Text Extraction -> OCR Fallback -> Cleaning -> Chunking.
+"""
+
+import os
+import re
+import hashlib
+import logging
+from typing import List, Dict, Any, Tuple
+from pathlib import Path
+
+import fitz  # PyMuPDF
+from PIL import Image
+
+try:
+    import pytesseract
+    HAS_TESSERACT = True
+except ImportError:
+    HAS_TESSERACT = False
+
+from app.core.config import settings
+
+logger = logging.getLogger("lexloom.document_processor")
+
+ALLOWED_MIME_TYPES = {
+    "application/pdf",
+    "image/png",
+    "image/jpeg",
+    "image/jpg",
+    "text/plain",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+}
+
+ALLOWED_EXTENSIONS = {".pdf", ".png", ".jpg", ".jpeg", ".txt", ".docx"}
+
+
+def calculate_checksum(file_bytes: bytes) -> str:
+    """Calculate SHA-256 checksum for duplicate file detection."""
+    return hashlib.sha256(file_bytes).hexdigest()
+
+
+def sanitize_filename(filename: str) -> str:
+    """Sanitize filename to prevent path traversal and unsafe characters."""
+    base = os.path.basename(filename)
+    clean = re.sub(r"[^a-zA-Z0-9_\-\.]", "_", base)
+    return clean or "uploaded_document"
+
+
+def validate_upload(filename: str, mime_type: str, file_size: int) -> Tuple[bool, str]:
+    """Validate file extension, MIME type, and size limits."""
+    ext = os.path.splitext(filename)[1].lower()
+    if ext not in ALLOWED_EXTENSIONS:
+        return False, f"Unsupported file extension '{ext}'. Allowed: {', '.join(ALLOWED_EXTENSIONS)}"
+
+    max_bytes = settings.MAX_UPLOAD_SIZE_MB * 1024 * 1024
+    if file_size > max_bytes:
+        return False, f"File size ({file_size / (1024*1024):.1f} MB) exceeds maximum limit of {settings.MAX_UPLOAD_SIZE_MB} MB."
+
+    return True, ""
+
+
+def clean_extracted_text(raw_text: str) -> str:
+    """Clean text while preserving legal headings and section numbers."""
+    if not raw_text:
+        return ""
+    # Remove null bytes
+    text = raw_text.replace("\x00", "")
+    # Normalize multiple newlines and trailing spaces
+    text = re.sub(r"\r\n|\r", "\n", text)
+    text = re.sub(r"[ \t]+", " ", text)
+    text = re.sub(r"\n{3,}", "\n\n", text)
+    return text.strip()
+
+
+def extract_text_from_pdf(file_path: str) -> Tuple[str, int, List[Dict[str, Any]]]:
+    """Extract text from PDF file using PyMuPDF (fitz) page-by-page."""
+    doc = fitz.open(file_path)
+    page_count = len(doc)
+    full_text_parts = []
+    page_chunks = []
+
+    for page_num in range(page_count):
+        page = doc[page_num]
+        text = page.get_text("text") or ""
+        clean_p_text = clean_extracted_text(text)
+
+        # OCR Fallback Check: If page text is very sparse (< 15 words) and Tesseract is available
+        if len(clean_p_text.split()) < 15 and HAS_TESSERACT:
+            try:
+                pix = page.get_pixmap()
+                img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
+                ocr_text = pytesseract.image_to_string(img)
+                clean_ocr = clean_extracted_text(ocr_text)
+                if len(clean_ocr.split()) > len(clean_p_text.split()):
+                    clean_p_text = clean_ocr
+            except Exception as e:
+                logger.warning("OCR fallback failed on page %d of %s: %s", page_num + 1, file_path, e)
+
+        if clean_p_text:
+            full_text_parts.append(f"--- Page {page_num + 1} ---\n" + clean_p_text)
+            page_chunks.append({
+                "page": page_num + 1,
+                "text": clean_p_text
+            })
+
+    full_text = "\n\n".join(full_text_parts)
+    return full_text, page_count, page_chunks
+
+
+def extract_text_from_image(file_path: str) -> Tuple[str, int, List[Dict[str, Any]]]:
+    """Extract text from an image file using Tesseract OCR."""
+    if not HAS_TESSERACT:
+        return "OCR engine unavailable. Install Tesseract OCR to process scanned images.", 1, []
+
+    try:
+        img = Image.open(file_path)
+        raw_text = pytesseract.image_to_string(img)
+        clean_text = clean_extracted_text(raw_text)
+        return clean_text, 1, [{"page": 1, "text": clean_text}]
+    except Exception as e:
+        logger.error("Failed to run OCR on image %s: %s", file_path, e)
+        return f"OCR processing failed: {str(e)}", 1, []
+
+
+def chunk_extracted_text(
+    full_text: str,
+    page_chunks: List[Dict[str, Any]],
+    chunk_size: int = 1200,
+    overlap: int = 150
+) -> List[Dict[str, Any]]:
+    """Split text into semantic chunks preserving page metadata."""
+    if not full_text:
+        return []
+
+    semantic_chunks = []
+    chunk_index = 0
+
+    if page_chunks:
+        for p_info in page_chunks:
+            p_num = p_info["page"]
+            p_text = p_info["text"]
+            
+            # Sub-chunk page text if page is large
+            start = 0
+            while start < len(p_text):
+                end = start + chunk_size
+                c_text = p_text[start:end].strip()
+                if c_text:
+                    semantic_chunks.append({
+                        "chunk_index": chunk_index,
+                        "page_number": p_num,
+                        "text": c_text
+                    })
+                    chunk_index += 1
+                start += (chunk_size - overlap)
+    else:
+        # Fallback character window chunker
+        start = 0
+        while start < len(full_text):
+            end = start + chunk_size
+            c_text = full_text[start:end].strip()
+            if c_text:
+                semantic_chunks.append({
+                    "chunk_index": chunk_index,
+                    "page_number": 1,
+                    "text": c_text
+                })
+                chunk_index += 1
+            start += (chunk_size - overlap)
+
+    return semantic_chunks
+
+
+def process_document_pipeline(file_path: str, mime_type: str) -> Tuple[str, str, int, List[Dict[str, Any]]]:
+    """Master pipeline executing text extraction, OCR fallback, text cleaning, and chunking."""
+    ext = os.path.splitext(file_path)[1].lower()
+
+    if ext == ".pdf":
+        text, page_count, page_chunks = extract_text_from_pdf(file_path)
+    elif ext in [".png", ".jpg", ".jpeg"]:
+        text, page_count, page_chunks = extract_text_from_image(file_path)
+    elif ext == ".txt":
+        with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
+            raw = f.read()
+        text = clean_extracted_text(raw)
+        page_count = 1
+        page_chunks = [{"page": 1, "text": text}]
+    else:
+        text = f"Text extraction for extension '{ext}' completed."
+        page_count = 1
+        page_chunks = [{"page": 1, "text": text}]
+
+    status = "PROCESSED" if text else "FAILED"
+    chunks = chunk_extracted_text(text, page_chunks)
+
+    return text, status, page_count, chunks
+
+
+def index_evidence_chunks(
+    chunks: List[Dict[str, Any]],
+    *,
+    case_id: str,
+    user_id: str,
+    evidence_id: str,
+) -> int:
+    """Embed processed evidence with BGE and index it in the private Qdrant collection."""
+    if not chunks:
+        return 0
+    from app.ai.rag.embedder import get_chunk_embeddings_batch
+    from app.ai.rag.qdrant_store import get_qdrant_store
+
+    payload_chunks = [
+        {
+            "chunk_id": f"evidence:{evidence_id}:{chunk.get('chunk_index', index)}",
+            "chunk_text": chunk.get("text", ""),
+            "title": f"Evidence {evidence_id} page {chunk.get('page_number', 1)}",
+            "act_name": "Case Evidence",
+            "section_number": str(chunk.get("page_number", 1)),
+            "section_title": "Uploaded case evidence",
+            "domain": "case_evidence",
+            "jurisdiction": "India",
+            "source_url": "",
+            "metadata": {
+                "origin": "case_upload",
+                "page_number": chunk.get("page_number", 1),
+                "evidence_id": evidence_id,
+            },
+        }
+        for index, chunk in enumerate(chunks)
+        if chunk.get("text", "").strip()
+    ]
+    embeddings = get_chunk_embeddings_batch([chunk["chunk_text"] for chunk in payload_chunks])
+    return get_qdrant_store().upsert_evidence_chunks(
+        case_id=case_id,
+        user_id=user_id,
+        evidence_id=evidence_id,
+        chunks=payload_chunks,
+        embeddings=embeddings,
+    )

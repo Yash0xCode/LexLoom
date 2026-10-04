@@ -1,0 +1,872 @@
+"""
+LexLoom — Legal RAG Pipeline & LangGraph Workflow
+====================================================
+Complete RAG pipeline integrating:
+  - OOD gate
+  - Query normalization & intent expansion
+  - Hybrid retrieval (BM25 + Qdrant + RRF)
+  - Optional cross-encoder reranking
+  - Grounded LLM generation (Ollama primary, cloud LLM fallback)
+  - Citation candidate extraction
+  - Self-correction loop (query rewriting on low retrieval quality)
+
+Adapted from:
+  - bns-legal-rag/src/agent/graph.py (LangGraph workflow)
+  - bns-legal-rag/src/agent/nodes/generator.py (grounded generation)
+  - Legal-RAG app/core/pipeline.py (hybrid retrieval architecture)
+
+The LangGraph graph is built lazily and cached as a module singleton.
+If langgraph is not installed, falls back to a linear pipeline.
+"""
+
+from __future__ import annotations
+
+import logging
+import time
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Literal, Optional
+
+from app.core.config import settings
+
+logger = logging.getLogger("lexloom.rag.pipeline")
+
+# ---- Response schemas ------------------------------------------------------
+
+
+@dataclass
+class Citation:
+    """A single statutory citation from the retrieval results."""
+    act: str
+    section_number: str
+    section_title: str
+    relevance_snippet: str = ""
+    source_url: str = ""
+    chunk_id: str = ""
+
+
+@dataclass
+class LegalSearchResponse:
+    """Structured response from the LexLoom legal search pipeline."""
+    query: str
+    answer: str
+    citations: List[Citation] = field(default_factory=list)
+    retrieval_results: List[Dict[str, Any]] = field(default_factory=list)
+    confidence: Literal["high", "medium", "low"] = "medium"
+    in_corpus: bool = True
+    ood: bool = False
+    query_rewritten: bool = False
+    rewritten_query: str = ""
+    retrieval_mode: str = "hybrid"
+    latency_ms: int = 0
+    disclaimer: str = (
+        "This is statutory information for educational purposes, not legal advice. "
+        "Consult a qualified lawyer for your specific situation."
+    )
+    grounding_status: str = "needs_repair"
+    citation_validation: Dict[str, Any] = field(default_factory=dict)
+    grounding_warnings: List[str] = field(default_factory=list)
+    error: Optional[str] = None
+
+
+# ---- Grounded answer generation ---------------------------------------------
+
+_GROUNDED_SYSTEM_PROMPT = """\
+You are LexLoom, an AI legal assistant specialized in Indian law — BNS 2023, BNSS 2023, BSA 2023, and related Indian statutes.
+
+You will receive a user's legal question and retrieved legal provisions from official Indian statutes.
+
+STRICT RULES:
+1. Answer ONLY based on the provided legal context.
+2. Do NOT invent or fabricate section numbers, act names, or legal holdings.
+3. If the context does not contain enough information, say so clearly.
+4. Cite specific sections in your answer (e.g., "Section 103 of BNS 2023").
+5. Write in plain language accessible to Indian citizens.
+6. Always end with the disclaimer about consulting a lawyer.
+7. Be concise but complete — cover the key legal provisions relevant to the question.
+"""
+
+
+def _format_context(chunks: list) -> str:
+    """Format retrieved chunks into a numbered citation list for LLM context."""
+    if not chunks:
+        return "No relevant legal provisions retrieved."
+
+    blocks = []
+    for i, chunk in enumerate(chunks, 1):
+        act = getattr(chunk, "act_name", "Unknown Act")
+        section_num = getattr(chunk, "section_number", "")
+        section_title = getattr(chunk, "section_title", "")
+        text = getattr(chunk, "chunk_text", "")
+        header = f"[{i}] {act}"
+        if section_num:
+            header += f" Section {section_num}"
+        if section_title:
+            header += f": {section_title}"
+        blocks.append(f"{header}\n{text[:2000]}")
+
+    return "\n\n".join(blocks)
+
+
+def _extract_citations(chunks: list) -> List[Citation]:
+    """Extract Citation objects from retrieved chunks."""
+    citations = []
+    seen = set()
+    for chunk in chunks:
+        act = getattr(chunk, "act_name", "")
+        section_num = getattr(chunk, "section_number", "")
+        key = f"{act}:{section_num}"
+        if key in seen or not act:
+            continue
+        seen.add(key)
+        citations.append(Citation(
+            act=act,
+            section_number=section_num,
+            section_title=getattr(chunk, "section_title", ""),
+            relevance_snippet=getattr(chunk, "chunk_text", "")[:200],
+            source_url=getattr(chunk, "source_url", ""),
+            chunk_id=getattr(chunk, "chunk_id", ""),
+        ))
+    return citations[:10]  # Cap at 10 citations
+
+
+def _generate_with_ollama(query: str, context: str) -> Optional[str]:
+    """Generate grounded answer via Ollama."""
+    try:
+        from app.ai.llm.ollama_client import get_ollama_client
+        client = get_ollama_client()
+        if not client.is_available():
+            return None
+
+        messages = [
+            {"role": "system", "content": _GROUNDED_SYSTEM_PROMPT},
+            {
+                "role": "user",
+                "content": (
+                    f"Legal Question: {query}\n\n"
+                    f"Retrieved Legal Context:\n{context}\n\n"
+                    f"Please provide a grounded legal answer citing the specific provisions above:"
+                ),
+            },
+        ]
+        resp = client.chat(messages, temperature=0.05, max_tokens=1500)
+        content = resp.get("content", "").strip()
+        if content and len(content) > 50:
+            return content
+    except Exception as e:
+        logger.warning("Ollama generation failed: %s", e)
+    return None
+
+
+def _generate_with_cloud_llm(query: str, context: str) -> Optional[str]:
+    """Generate grounded answer via cloud LLM (OpenAI/Google) as fallback."""
+    api_key = settings.LLM_API_KEY or settings.OPENAI_API_KEY
+    if not api_key or api_key.startswith("sk-..."):
+        return None
+    try:
+        import asyncio
+        from app.ai.llm.client import LLMClient
+
+        client = LLMClient()
+        messages = [
+            {"role": "system", "content": _GROUNDED_SYSTEM_PROMPT},
+            {
+                "role": "user",
+                "content": (
+                    f"Legal Question: {query}\n\n"
+                    f"Retrieved Legal Context:\n{context}\n\n"
+                    f"Provide a grounded legal answer:"
+                ),
+            },
+        ]
+        loop = asyncio.new_event_loop()
+        result = loop.run_until_complete(client.complete(messages=messages, step="rag_generation"))
+        loop.close()
+        return result.get("content", "").strip() or None
+    except Exception as e:
+        logger.warning("Cloud LLM generation failed: %s", e)
+    return None
+
+
+def _generate_fallback_answer(query: str, chunks: list) -> str:
+    """Rule-based answer generation when all LLMs are unavailable."""
+    if not chunks:
+        return (
+            f"Your question about '{query}' relates to Indian law. "
+            "No relevant legal provisions were found in the current corpus. "
+            "Please consult a qualified lawyer for guidance on this matter."
+        )
+
+    parts = [
+        f"Based on retrieved Indian legal provisions for your question about '{query}':\n"
+    ]
+    for i, chunk in enumerate(chunks[:5], 1):
+        act = getattr(chunk, "act_name", "")
+        section_num = getattr(chunk, "section_number", "")
+        section_title = getattr(chunk, "section_title", "")
+        text = getattr(chunk, "chunk_text", "")[:500]
+        if act and section_num:
+            parts.append(f"{i}. **{act} Section {section_num} — {section_title}**\n{text}\n")
+
+    parts.append(
+        "\n*Note: This is statutory information extracted from official Indian law texts. "
+        "Please consult a qualified lawyer for legal advice specific to your situation.*"
+    )
+    return "\n".join(parts)
+
+
+# ---- Core Linear RAG Pipeline -----------------------------------------------
+
+def run_rag_pipeline(
+    query: str,
+    *,
+    mode: str = "hybrid",
+    case_id: Optional[str] = None,
+    user_id: Optional[str] = None,
+    domain_filter: Optional[str] = None,
+    top_k: int = 0,
+    use_reranker: bool = False,
+    include_case_evidence: bool = False,
+) -> LegalSearchResponse:
+    """
+    Execute the complete LexLoom Legal RAG pipeline.
+
+    Steps:
+      1. Query normalization (IPC→BNS mapping)
+      2. OOD gate (fast heuristic)
+      3. Intent expansion (multi-query)
+      4. Hybrid retrieval (BM25 + Qdrant + RRF)
+      5. Optional: case-evidence retrieval (private)
+      6. OOD gate (retrieval-distance check)
+      7. Optional: cross-encoder reranking
+      8. Context construction
+      9. Grounded generation (Ollama → cloud LLM → fallback)
+      10. Citation extraction
+    """
+    from app.ai.rag.ood_gate import is_legal_query, is_out_of_domain_by_retrieval, OOD_RESPONSE
+    from app.ai.rag.query_rewriter import normalize_legal_references, expand_legal_intent
+    from app.ai.rag.hybrid_retriever import get_hybrid_retriever
+
+    start_time = time.monotonic()
+
+    # ---- 1. OOD gate (heuristic) -------------------------------------------
+    if not is_legal_query(query):
+        return LegalSearchResponse(
+            query=query,
+            answer=OOD_RESPONSE,
+            in_corpus=False,
+            ood=True,
+            confidence="low",
+            latency_ms=int((time.monotonic() - start_time) * 1000),
+        )
+
+    # ---- 2. Query normalization & intent expansion -------------------------
+    normalized_query = normalize_legal_references(query)
+    rewritten = normalized_query != query
+    # The source-derived bounded graph is the production path. The older linear
+    # implementation remains below only as a compatibility fallback if LangGraph
+    # is unavailable or a graph node fails during deployment.
+    graph = get_langgraph_pipeline()
+    if graph is not None:
+        try:
+            state = graph.invoke(
+                {
+                    "query": normalized_query,
+                    "mode": mode,
+                    "top_k": top_k or settings.RETRIEVAL_TOP_K,
+                    "domain_filter": domain_filter,
+                    "case_id": case_id,
+                    "user_id": user_id,
+                    "include_case_evidence": include_case_evidence,
+                    "trace_notes": [],
+                    "iteration": 0,
+                }
+            )
+            graph_chunks = state.get("retrieved", [])
+            graph_citations = state.get("citations", [])
+            graph_sources = [
+                {
+                    "chunk_id": getattr(chunk, "chunk_id", ""),
+                    "title": getattr(chunk, "title", ""),
+                    "act_name": getattr(chunk, "act_name", ""),
+                    "section_number": getattr(chunk, "section_number", ""),
+                    "section_title": getattr(chunk, "section_title", ""),
+                    "snippet": getattr(chunk, "chunk_text", "")[:300],
+                    "rrf_score": getattr(chunk, "rrf_score", 0.0),
+                    "dense_score": getattr(chunk, "dense_score", None),
+                    "sparse_score": getattr(chunk, "sparse_score", None),
+                }
+                for chunk in graph_chunks[: settings.RETRIEVAL_FINAL_K]
+            ]
+            graph_ood = bool(state.get("ood"))
+            graph_confidence: Literal["high", "medium", "low"] = "high"
+            if graph_ood or not graph_chunks:
+                graph_confidence = "low"
+            elif len(graph_chunks) < 3:
+                graph_confidence = "medium"
+            return LegalSearchResponse(
+                query=query,
+                answer=state.get("answer", OOD_RESPONSE),
+                citations=graph_citations,
+                retrieval_results=graph_sources,
+                confidence=graph_confidence,
+                in_corpus=not graph_ood,
+                ood=graph_ood,
+                query_rewritten=rewritten or state.get("iteration", 0) > 0,
+                rewritten_query=(
+                    state.get("query", "")
+                    if state.get("iteration", 0)
+                    else normalized_query if rewritten else ""
+                ),
+                retrieval_mode=mode,
+                latency_ms=int((time.monotonic() - start_time) * 1000),
+                grounding_status=state.get("grounding_status", "needs_repair"),
+                citation_validation=state.get("citation_validation", {}),
+                grounding_warnings=state.get("grounding_warnings", []),
+            )
+        except Exception as exc:
+            logger.exception("Source-derived LangGraph failed; using compatibility pipeline: %s", exc)
+
+    # ---- 3. Hybrid retrieval -----------------------------------------------
+    retriever = get_hybrid_retriever()
+    retrieved_chunks = []
+
+    try:
+        retrieved_chunks = retriever.retrieve(
+            normalized_query,
+            top_k=top_k or settings.RETRIEVAL_TOP_K,
+            mode=mode,
+            domain_filter=domain_filter,
+            use_reranker=use_reranker,
+        )
+    except Exception as e:
+        logger.error("Hybrid retrieval failed: %s", e)
+
+    # ---- 4. Case-evidence retrieval (private, additive) --------------------
+    if include_case_evidence and case_id and user_id and retrieved_chunks is not None:
+        try:
+            evidence_chunks = retriever.retrieve_case_evidence(
+                normalized_query, case_id=case_id, user_id=user_id, top_k=5
+            )
+            retrieved_chunks = list(retrieved_chunks) + list(evidence_chunks)
+        except Exception as e:
+            logger.warning("Case evidence retrieval failed: %s", e)
+
+    # ---- 5. OOD gate (retrieval distance) ----------------------------------
+    ood = is_out_of_domain_by_retrieval(retrieved_chunks)
+    if ood and not retrieved_chunks:
+        return LegalSearchResponse(
+            query=query,
+            answer=OOD_RESPONSE,
+            in_corpus=False,
+            ood=True,
+            confidence="low",
+            query_rewritten=rewritten,
+            rewritten_query=normalized_query,
+            latency_ms=int((time.monotonic() - start_time) * 1000),
+        )
+
+    # ---- 6. Self-correction loop (query rewriting on low retrieval) --------
+    if ood or not retrieved_chunks:
+        from app.ai.rag.query_rewriter import rewrite_for_retrieval
+        rewritten_q = rewrite_for_retrieval(normalized_query, reason="low_relevance")
+        if rewritten_q != normalized_query:
+            try:
+                retry_chunks = retriever.retrieve(
+                    rewritten_q,
+                    top_k=top_k or settings.RETRIEVAL_TOP_K,
+                    mode=mode,
+                )
+                if retry_chunks:
+                    retrieved_chunks = retry_chunks
+                    normalized_query = rewritten_q
+                    rewritten = True
+            except Exception as e:
+                logger.warning("Retry retrieval after rewrite failed: %s", e)
+
+    # ---- 7. Trim to final_k ------------------------------------------------
+    final_chunks = retrieved_chunks[: settings.RETRIEVAL_FINAL_K]
+
+    # ---- 8. Context construction -------------------------------------------
+    context = _format_context(final_chunks)
+
+    # ---- 9. Grounded generation -------------------------------------------
+    answer = _generate_with_ollama(normalized_query, context)
+    if not answer:
+        answer = _generate_with_cloud_llm(normalized_query, context)
+    if not answer:
+        answer = _generate_fallback_answer(normalized_query, final_chunks)
+
+    # ---- 10. Citation extraction -------------------------------------------
+    citations = _extract_citations(final_chunks)
+
+    # ---- Build response ---------------------------------------------------
+    retrieval_results = [
+        {
+            "chunk_id": getattr(c, "chunk_id", ""),
+            "title": getattr(c, "title", ""),
+            "act_name": getattr(c, "act_name", ""),
+            "section_number": getattr(c, "section_number", ""),
+            "section_title": getattr(c, "section_title", ""),
+            "snippet": getattr(c, "chunk_text", "")[:300],
+            "rrf_score": getattr(c, "rrf_score", 0.0),
+            "dense_score": getattr(c, "dense_score", None),
+            "sparse_score": getattr(c, "sparse_score", None),
+        }
+        for c in final_chunks
+    ]
+
+    confidence: Literal["high", "medium", "low"] = "high"
+    if ood or not final_chunks:
+        confidence = "low"
+    elif len(final_chunks) < 3:
+        confidence = "medium"
+
+    latency_ms = int((time.monotonic() - start_time) * 1000)
+    logger.info(
+        "RAG pipeline completed: query='%s', chunks=%d, citations=%d, latency=%dms",
+        query[:60], len(final_chunks), len(citations), latency_ms
+    )
+
+    return LegalSearchResponse(
+            query=query,
+        answer=answer,
+        citations=citations,
+        retrieval_results=retrieval_results,
+        confidence=confidence,
+        in_corpus=not ood,
+        ood=ood,
+        query_rewritten=rewritten,
+            rewritten_query=normalized_query if rewritten else "",
+        retrieval_mode=mode,
+        latency_ms=latency_ms,
+        grounding_status="needs_repair" if ood else "grounded",
+    )
+
+
+# ---- LangGraph workflow (if langgraph installed) ----------------------------
+
+def _build_legacy_langgraph_pipeline():
+    """
+    Build a LangGraph state machine wrapping the RAG pipeline nodes.
+    Falls back gracefully if langgraph not installed.
+    """
+    try:
+        from langgraph.graph import StateGraph, END
+    except ImportError:
+        logger.info("langgraph not installed — using linear pipeline mode")
+        return None
+
+    from typing import TypedDict
+
+    class PipelineState(TypedDict, total=False):
+        query: str
+        normalized_query: str
+        is_legal: bool
+        retrieved: list
+        answer: str
+        citations: list
+        ood: bool
+        confidence: str
+        iteration: int
+        trace_notes: list
+
+    graph = StateGraph(PipelineState)
+
+    def ood_gate_node(state: PipelineState) -> PipelineState:
+        from app.ai.rag.ood_gate import is_legal_query, OOD_RESPONSE
+        is_legal = is_legal_query(state["query"])
+        notes = state.get("trace_notes", [])
+        if not is_legal:
+            return {
+                **state,
+                "is_legal": False,
+                "ood": True,
+                "answer": OOD_RESPONSE,
+                "confidence": "low",
+                "trace_notes": [*notes, "ood_gate: rejected"],
+            }
+        return {**state, "is_legal": True, "ood": False, "trace_notes": [*notes, "ood_gate: passed"]}
+
+    def normalize_node(state: PipelineState) -> PipelineState:
+        from app.ai.rag.query_rewriter import normalize_legal_references
+        normalized = normalize_legal_references(state["query"])
+        notes = state.get("trace_notes", [])
+        return {**state, "normalized_query": normalized, "trace_notes": [*notes, f"normalized: {normalized[:40]}"]}
+
+    def retrieve_node(state: PipelineState) -> PipelineState:
+        from app.ai.rag.hybrid_retriever import get_hybrid_retriever
+        retriever = get_hybrid_retriever()
+        query = state.get("normalized_query") or state["query"]
+        chunks = retriever.retrieve(query, top_k=settings.RETRIEVAL_TOP_K)
+        notes = state.get("trace_notes", [])
+        return {**state, "retrieved": chunks, "trace_notes": [*notes, f"retrieve: {len(chunks)} chunks"]}
+
+    def generate_node(state: PipelineState) -> PipelineState:
+        chunks = state.get("retrieved", [])
+        query = state.get("normalized_query") or state["query"]
+        context = _format_context(chunks)
+        answer = _generate_with_ollama(query, context)
+        if not answer:
+            answer = _generate_with_cloud_llm(query, context)
+        if not answer:
+            answer = _generate_fallback_answer(query, chunks)
+        citations = _extract_citations(chunks)
+        notes = state.get("trace_notes", [])
+        return {
+            **state,
+            "answer": answer,
+            "citations": citations,
+            "confidence": "high" if chunks else "low",
+            "trace_notes": [*notes, f"generate: {len(answer)} chars"],
+        }
+
+    graph.add_node("ood_gate", ood_gate_node)
+    graph.add_node("normalize", normalize_node)
+    graph.add_node("retrieve", retrieve_node)
+    graph.add_node("generate", generate_node)
+
+    graph.set_entry_point("ood_gate")
+    graph.add_conditional_edges(
+        "ood_gate",
+        lambda state: "normalize" if state.get("is_legal") else END,
+        {"normalize": "normalize", END: END},
+    )
+    graph.add_edge("normalize", "retrieve")
+    graph.add_edge("retrieve", "generate")
+    graph.add_edge("generate", END)
+
+    return graph.compile()
+
+
+# ---- singleton LangGraph (lazy) ---------------------------------------------
+
+_langgraph = None
+_lg_lock = __import__("threading").Lock()
+
+
+def get_langgraph_pipeline():
+    """Return the cached LangGraph pipeline, or None if langgraph unavailable."""
+    global _langgraph
+    if _langgraph is None:
+        with _lg_lock:
+            if _langgraph is None:
+                _langgraph = build_langgraph_pipeline()
+    return _langgraph
+
+
+# ---- Source-derived production graph ---------------------------------------
+#
+# The bns-legal-rag graph is the reference orchestration. The implementation
+# below keeps its bounded state machine and node boundaries while adapting its
+# model to LexLoom's RetrievedChunk and shared LLM client.
+
+from typing import TypedDict
+
+
+class RAGGraphState(TypedDict, total=False):
+    query: str
+    route: str
+    mode: str
+    top_k: int
+    domain_filter: str | None
+    case_id: str | None
+    user_id: str | None
+    include_case_evidence: bool
+    sub_queries: list[str]
+    retrieved: list
+    answer: str
+    citations: list
+    in_scope: bool
+    ood: bool
+    citation_valid: bool
+    invalid_citations: list[str]
+    citation_validation: dict
+    grounding_status: str
+    grounding_warnings: list[str]
+    faithful: bool
+    unsupported_claims: list[str]
+    iteration: int
+    trace_notes: list[str]
+
+
+def _graph_scope_node(state: RAGGraphState) -> RAGGraphState:
+    from app.ai.rag.agent_nodes import classify_query
+
+    route = classify_query(state["query"])
+    in_scope = route == "legal"
+    return {
+        "route": route,
+        "in_scope": in_scope,
+        "ood": not in_scope,
+        "trace_notes": [
+            *state.get("trace_notes", []),
+            f"router: {route}",
+        ],
+    }
+
+
+def _graph_retrieve_node(state: RAGGraphState) -> RAGGraphState:
+    from app.ai.rag.hybrid_retriever import get_hybrid_retriever
+    from app.ai.rag.agent_nodes import expand_query_intent
+
+    retriever = get_hybrid_retriever()
+    sub_queries = state.get("sub_queries") or expand_query_intent(state["query"])
+    pooled = []
+    for sub_query in sub_queries:
+        pooled.extend(
+            retriever.retrieve(
+                sub_query,
+                top_k=state.get("top_k") or settings.RETRIEVAL_TOP_K,
+                mode=state.get("mode", "hybrid"),
+                domain_filter=state.get("domain_filter"),
+                use_reranker=False,
+            )
+        )
+
+    if (
+        state.get("include_case_evidence")
+        and state.get("case_id")
+        and state.get("user_id")
+    ):
+        pooled.extend(
+            retriever.retrieve_case_evidence(
+                state["query"],
+                case_id=state["case_id"],
+                user_id=state["user_id"],
+                top_k=5,
+            )
+        )
+
+    best_by_id = {}
+    for chunk in pooled:
+        current = best_by_id.get(chunk.chunk_id)
+        if current is None or chunk.rrf_score > current.rrf_score:
+            best_by_id[chunk.chunk_id] = chunk
+    ranked = sorted(best_by_id.values(), key=lambda chunk: chunk.rrf_score, reverse=True)
+    if settings.RERANKER_ENABLED:
+        ranked = retriever._rerank(state["query"], ranked)
+    ranked = ranked[: settings.RETRIEVAL_FINAL_K]
+    return {
+        "sub_queries": sub_queries,
+        "retrieved": ranked,
+        "trace_notes": [
+            *state.get("trace_notes", []),
+            f"retrieve: {len(sub_queries)} sub-queries -> {len(pooled)} hits -> {len(ranked)} final",
+        ],
+    }
+
+
+def _graph_ood_node(state: RAGGraphState) -> RAGGraphState:
+    from app.ai.rag.ood_gate import is_out_of_domain_by_retrieval
+
+    ood = is_out_of_domain_by_retrieval(state.get("retrieved", []))
+    return {
+        "ood": ood,
+        "trace_notes": [
+            *state.get("trace_notes", []),
+            f"ood_gate: {'out-of-domain' if ood else 'in-corpus'}",
+        ],
+    }
+
+
+def _graph_generate_node(state: RAGGraphState) -> RAGGraphState:
+    chunks = state.get("retrieved", [])
+    context = _format_context(chunks)
+    answer = _generate_with_ollama(state["query"], context)
+    if not answer:
+        answer = _generate_with_cloud_llm(state["query"], context)
+    if not answer:
+        answer = _generate_fallback_answer(state["query"], chunks)
+    citations = _extract_citations(chunks)
+    return {
+        "answer": answer,
+        "citations": citations,
+        "trace_notes": [
+            *state.get("trace_notes", []),
+            f"generator: {len(citations)} citations",
+        ],
+    }
+
+
+def _graph_validate_citations(state: RAGGraphState) -> RAGGraphState:
+    from app.ai.rag.citation_validator import validate_legal_answer
+
+    summary = validate_legal_answer(
+        state.get("answer", ""),
+        state.get("citations", []),
+        state.get("retrieved", []),
+    )
+    invalid = [item.citation for item in summary.items if not item.valid]
+    return {
+        "citation_valid": summary.valid,
+        "invalid_citations": invalid,
+        "citation_validation": summary.to_dict(),
+        "grounding_status": summary.grounding_status,
+        "grounding_warnings": summary.warnings,
+        "trace_notes": [
+            *state.get("trace_notes", []),
+            f"citation_validator: {'valid' if summary.valid else 'invalid'}",
+        ],
+    }
+
+
+def _graph_citation_repair_node(state: RAGGraphState) -> RAGGraphState:
+    """Adapt the source same-context citation repair before query rewriting."""
+    chunks = state.get("retrieved", [])
+    context = _format_context(chunks)
+    repair_prompt = (
+        "Repair the answer so every statutory citation is supported only by the "
+        "provided context. Return the revised answer with no new sections.\n"
+        f"Invalid citations: {', '.join(state.get('invalid_citations', []))}\n"
+        f"Question: {state['query']}\nCurrent answer: {state.get('answer', '')}\n"
+        f"Context:\n{context}"
+    )
+    answer = _generate_with_ollama(state["query"], context + "\n\n" + repair_prompt)
+    if not answer:
+        answer = state.get("answer", "")
+    return {
+        "answer": answer,
+        "iteration": state.get("iteration", 0) + 1,
+        "citations": _extract_citations(chunks),
+        "trace_notes": [*state.get("trace_notes", []), "citation_repair: same-context"],
+    }
+
+
+def _graph_faithfulness_node(state: RAGGraphState) -> RAGGraphState:
+    from app.ai.rag.agent_nodes import check_faithfulness
+
+    decision = check_faithfulness(
+        state["query"],
+        state.get("answer", ""),
+        _format_context(state.get("retrieved", [])),
+    )
+    if decision is None:
+        # Provider-unavailable is observable and does not silently claim a failed
+        # check; citation validation remains the deterministic Phase 5 guard.
+        return {
+            "faithful": True,
+            "unsupported_claims": [],
+            "trace_notes": [*state.get("trace_notes", []), "checker: unavailable"],
+        }
+    return {
+        "faithful": decision.faithful,
+        "unsupported_claims": decision.unsupported_claims,
+        "trace_notes": [
+            *state.get("trace_notes", []),
+            f"checker: {'faithful' if decision.faithful else 'unsupported'}",
+        ],
+    }
+
+
+def _graph_rewrite_node(state: RAGGraphState) -> RAGGraphState:
+    from app.ai.rag.query_rewriter import rewrite_for_retrieval
+
+    iteration = state.get("iteration", 0) + 1
+    rewritten = rewrite_for_retrieval(
+        state["query"],
+        reason="invalid_citation" if state.get("invalid_citations") else "low_relevance",
+        invalid_citations=state.get("invalid_citations"),
+    )
+    return {
+        "sub_queries": [rewritten],
+        "query": rewritten,
+        "iteration": iteration,
+        "trace_notes": [
+            *state.get("trace_notes", []),
+            f"rewriter: iteration={iteration}",
+        ],
+    }
+
+
+def _graph_not_in_corpus_node(state: RAGGraphState) -> RAGGraphState:
+    from app.ai.rag.ood_gate import OOD_RESPONSE
+
+    return {
+        "answer": OOD_RESPONSE,
+        "citations": [],
+        "trace_notes": [*state.get("trace_notes", []), "not_in_corpus: terminal"],
+    }
+
+
+def _graph_low_confidence_node(state: RAGGraphState) -> RAGGraphState:
+    return {
+        "answer": (
+            "I could not verify a sufficiently grounded answer from the retrieved legal "
+            "provisions. Please name the relevant act, offence, or procedure and try again."
+        ),
+        "citations": [],
+        "trace_notes": [*state.get("trace_notes", []), "low_confidence: terminal"],
+    }
+
+
+def _route_after_scope(state: RAGGraphState) -> str:
+    return "retrieve" if state.get("in_scope") else "not_in_corpus"
+
+
+def _route_after_ood(state: RAGGraphState) -> str:
+    return "not_in_corpus" if state.get("ood") else "generate"
+
+
+def _route_after_validation(state: RAGGraphState) -> str:
+    if state.get("citation_valid") and state.get("grounding_status") == "grounded":
+        return "check"
+    if state.get("citation_valid") and state.get("iteration", 0) < 1:
+        return "citation_repair"
+    if state.get("iteration", 0) < 1:
+        return "citation_repair"
+    if state.get("iteration", 0) < 2:
+        return "rewrite"
+    return "low_confidence"
+
+
+def _route_after_check(state: RAGGraphState) -> str:
+    if state.get("faithful"):
+        return "finish"
+    return "rewrite" if state.get("iteration", 0) < 2 else "low_confidence"
+
+
+def build_langgraph_pipeline():
+    """Build the bounded production workflow adapted from bns-legal-rag."""
+    try:
+        from langgraph.graph import END, START, StateGraph
+    except ImportError:
+        logger.info("langgraph not installed; using linear pipeline mode")
+        return None
+
+    graph = StateGraph(RAGGraphState)
+    graph.add_node("scope", _graph_scope_node)
+    graph.add_node("retrieve", _graph_retrieve_node)
+    graph.add_node("ood_gate", _graph_ood_node)
+    graph.add_node("generate", _graph_generate_node)
+    graph.add_node("citation_validator", _graph_validate_citations)
+    graph.add_node("citation_repair", _graph_citation_repair_node)
+    graph.add_node("checker", _graph_faithfulness_node)
+    graph.add_node("rewrite", _graph_rewrite_node)
+    graph.add_node("not_in_corpus", _graph_not_in_corpus_node)
+    graph.add_node("low_confidence", _graph_low_confidence_node)
+
+    graph.add_edge(START, "scope")
+    graph.add_conditional_edges("scope", _route_after_scope, ["retrieve", "not_in_corpus"])
+    graph.add_edge("retrieve", "ood_gate")
+    graph.add_conditional_edges("ood_gate", _route_after_ood, ["generate", "not_in_corpus"])
+    graph.add_edge("generate", "citation_validator")
+    graph.add_conditional_edges(
+        "citation_validator",
+        _route_after_validation,
+        {
+            "check": "checker",
+            "citation_repair": "citation_repair",
+            "rewrite": "rewrite",
+            "low_confidence": "low_confidence",
+        },
+    )
+    graph.add_conditional_edges(
+        "checker",
+        _route_after_check,
+        {"finish": END, "rewrite": "rewrite", "low_confidence": "low_confidence"},
+    )
+    graph.add_edge("citation_repair", "citation_validator")
+    graph.add_edge("rewrite", "retrieve")
+    graph.add_edge("not_in_corpus", END)
+    graph.add_edge("low_confidence", END)
+    return graph.compile()

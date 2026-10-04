@@ -1,0 +1,81 @@
+{
+  "act_name": "Bharatiya Nagarik Suraksha Sanhita",
+  "short_name": "BNSS",
+  "year": 2023,
+  "jurisdiction": "India",
+  "domain": "criminal_procedure",
+  "authority": "Magistrate / Sessions Court / High Court",
+  "source_url": "https://www.indiacode.nic.in/handle/123456789/19654",
+  "sections": [
+    {
+      "chapter": "Chapter I — Preliminary",
+      "section_number": "2",
+      "title": "Definitions",
+      "text": "In this Sanhita, unless the context otherwise requires— (1) 'bailable offence' means an offence which is shown as bailable in the First Schedule or which is made bailable by any other law for the time being in force; and 'non-bailable offence' means any other offence; (2) 'charge' includes any head of charge when the charge contains more heads than one; (3) 'cognizable offence' means an offence for which, and 'cognizable case' means a case in which, a police officer may, in accordance with the First Schedule or under any other law for the time being in force, arrest without warrant.",
+      "metadata": { "domain": "criminal_procedure", "type": "definition" }
+    },
+    {
+      "chapter": "Chapter IV — Arrest of Persons",
+      "section_number": "35",
+      "title": "When police may arrest without warrant",
+      "text": "Any police officer may without an order from a Magistrate and without a warrant, arrest any person— (a) who commits, in the presence of a police officer, a cognizable offence; (b) against whom a reasonable complaint has been made, or credible information has been received, or a reasonable suspicion exists that he has committed a cognizable offence punishable with imprisonment for a term which may be less than seven years or which may extend to seven years whether with or without fine. Provided that such police officer shall record his reasons in writing and shall inform the arrested person of the grounds of arrest. Note: For offences punishable with imprisonment for a term NOT exceeding 7 years, police must first issue a Notice of Appearance under Section 35(7) before arrest, and must record reasons. Equivalent of old CrPC Section 41A.",
+      "metadata": { "domain": "criminal_procedure", "type": "arrest_procedure", "formerly": "CrPC Section 41 / 41A" }
+    },
+    {
+      "chapter": "Chapter IV — Arrest of Persons",
+      "section_number": "47",
+      "title": "Rights of an arrested person",
+      "text": "Every person who has been arrested shall have the right to— (a) be informed of the grounds for arrest; (b) be informed of the right to consult and be defended by a legal practitioner of his choice; (c) have a relative or friend or such other person as may be nominated by him informed about his arrest; (d) not be subjected to unnecessary restraint or indignity; (e) be produced before a Magistrate within 24 hours of arrest. These rights are in addition to the constitutional rights under Articles 21 and 22 of the Constitution.",
+      "metadata": { "domain": "criminal_procedure", "type": "fundamental_rights", "constitutional_basis": "Articles 21, 22" }
+    },
+    {
+      "chapter": "Chapter V — Bail",
+      "section_number": "479",
+      "title": "Bail in bailable offences",
+      "text": "When any person other than a person accused of a non-bailable offence is arrested or detained without warrant by an officer in charge of a police station, or appears or is brought before a Court, and is prepared at any time while in the custody of such officer or at any stage of the proceedings before such Court to give bail, such person shall be released on bail. Provided that such officer or Court, if he or it thinks fit, may, and shall, if such person is an indigent, instead of taking bail from such person, discharge him on his executing a bond without sureties for his appearance.",
+      "metadata": { "domain": "criminal_procedure", "type": "bail", "formerly": "CrPC Section 436" }
+    },
+    {
+      "chapter": "Chapter V — Bail",
+      "section_number": "480",
+      "title": "Bail in non-bailable offences",
+      "text": "When any person accused of, or suspected of, the commission of any non-bailable offence is arrested or detained without warrant by an officer in charge of a police station or appears or is brought before a Court other than the High Court or Court of Session, he may be released on bail, but— (i) such person shall not be so released if there appear reasonable grounds for believing that he has been guilty of an offence punishable with death or imprisonment for life; (ii) such person shall not be so released if such offence is a cognizable offence and he had been previously convicted of an offence punishable with death, imprisonment for life, or imprisonment for seven years or more.",
+      "metadata": { "domain": "criminal_procedure", "type": "bail", "formerly": "CrPC Section 437" }
+    },
+    {
+      "chapter": "Chapter V — Bail",
+      "section_number": "482",
+      "title": "Power to direct bail or issue bail direction",
+      "text": "Any person who has reason to believe that he may be arrested on an accusation of having committed a non-bailable offence may apply to the High Court or the Court of Session for a direction under this section; and that Court may, if it thinks fit, direct that in the event of such arrest, he shall be released on bail. When the High Court or the Court of Session makes a direction under this section, it may include such conditions in such direction in the light of the facts of the particular case, as it may think fit, including (i) a condition that the person shall make himself available for interrogation by a police officer as and when required; (ii) a condition that the person shall not, directly or indirectly, make any inducement, threat or promise to any person acquainted with the facts of the case so as to dissuade him from disclosing such facts to the Court or to any police officer. (Anticipatory Bail equivalent of CrPC Section 438.)",
+      "metadata": { "domain": "criminal_procedure", "type": "anticipatory_bail", "formerly": "CrPC Section 438" }
+    },
+    {
+      "chapter": "Chapter XII — Complaints to Magistrates",
+      "section_number": "173",
+      "title": "Information in cognizable cases (FIR)",
+      "text": "Every information relating to the commission of a cognizable offence, if given orally to an officer in charge of a police station, shall be reduced to writing by him or under his direction, and be read over to the informant; and every such information, whether given in writing or reduced to writing as aforesaid, shall be signed by the person giving it, and the substance thereof shall be entered in a book to be kept by such officer in such form as the State Government may prescribe in this behalf. Provided that if the information is given by the woman against whom an offence under Section 63, 64, 65, 66, 67, 68, 69, 70 or 71 of the Bharatiya Nyaya Sanhita, 2023 is alleged to have been committed or attempted, then such information shall be recorded, by a woman police officer or any woman officer. The Supreme Court in Lalita Kumari v. Government of UP has held that registration of FIR is mandatory upon receipt of information disclosing a cognizable offence.",
+      "metadata": { "domain": "criminal_procedure", "type": "fir_registration", "formerly": "CrPC Section 154", "landmark_case": "Lalita Kumari v. Govt of UP" }
+    },
+    {
+      "chapter": "Chapter XII — Complaints to Magistrates",
+      "section_number": "175",
+      "title": "Police officer's power to require attendance of witnesses",
+      "text": "A police officer making an investigation under this Chapter may, by order in writing, require the attendance before himself of any person being within the limits of his own or any adjoining Station who, from the information given or otherwise, appears to be acquainted with the facts and circumstances of the case; and such person shall attend as so required. If the police officer refuses to register the FIR, the aggrieved person may apply to the Superintendent of Police (SP) under sub-section (3) or to the Magistrate under Section 175(3). The Magistrate has power to direct investigation.",
+      "metadata": { "domain": "criminal_procedure", "type": "investigation", "formerly": "CrPC Section 156" }
+    },
+    {
+      "chapter": "Chapter XVII — Custody and Remand",
+      "section_number": "187",
+      "title": "Remand of accused to custody",
+      "text": "Whenever any person is arrested and detained in custody, and it appears that the investigation cannot be completed within the period of twenty-four hours fixed by Section 57 as aforesaid, and there are grounds for believing that the accusation or information is well-founded, the officer in charge of the police station or the police officer making the investigation, if he is not below the rank of sub-inspector, shall forthwith transmit to a nearest Judicial Magistrate a copy of the entries in the diary. The Magistrate may authorise the detention of the accused person in such custody for a total period not exceeding 60 days (for offences punishable with death, life imprisonment, or imprisonment of not less than 10 years) or 40 days in other cases.",
+      "metadata": { "domain": "criminal_procedure", "type": "remand", "formerly": "CrPC Section 167" }
+    },
+    {
+      "chapter": "Chapter XXIX — Maintenance of Wives, Children and Parents",
+      "section_number": "144",
+      "title": "Order for maintenance of wives, children and parents",
+      "text": "If any person having sufficient means neglects or refuses to maintain— (a) his wife, unable to maintain herself; or (b) his legitimate or illegitimate minor child, whether married or not, unable to maintain itself; or (c) his legitimate or illegitimate child (not being a married daughter) who has attained majority, where such child is, by reason of any physical or mental abnormality or injury unable to maintain itself; or (d) his father or mother, unable to maintain himself or herself, a Magistrate of the first class may, upon proof of such neglect or refusal, order such person to make a monthly allowance for the maintenance of his wife or such child, father or mother.",
+      "metadata": { "domain": "criminal_procedure", "type": "maintenance", "formerly": "CrPC Section 125" }
+    }
+  ]
+}

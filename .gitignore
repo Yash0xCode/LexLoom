@@ -1,0 +1,80 @@
+# Environment & Secrets
+.env
+.env.*
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+!.env.example
+*.pem
+*.key
+*.cert
+
+# Node.js & Next.js
+node_modules/
+*/node_modules/
+.next/
+*/.next/
+out/
+*/out/
+build/
+*/build/
+.vercel
+.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+*.tsbuildinfo
+next-env.d.ts
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# Python & Caches
+__pycache__/
+*/__pycache__/
+*.py[cod]
+*$py.class
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+*/.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual Environments
+.venv/
+*/.venv/
+venv/
+*/venv/
+ENV/
+env/
+
+# Databases & Vector DB local storage
+*.db
+*.sqlite
+*.sqlite3
+lexloom.db
+nyayasaathi.db
+*.lock
+backend/data/qdrant/
+data/qdrant/
+
+# Uploaded Evidence & User Documents
+storage/uploads/
+backend/storage/uploads/
+storage/
+backend/storage/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

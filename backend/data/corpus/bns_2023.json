@@ -1,0 +1,116 @@
+{
+  "act_name": "Bharatiya Nyaya Sanhita",
+  "short_name": "BNS",
+  "year": 2023,
+  "jurisdiction": "India",
+  "domain": "criminal_law",
+  "authority": "Sessions Court / High Court / Supreme Court of India",
+  "source_url": "https://www.indiacode.nic.in/handle/123456789/19645",
+  "sections": [
+    {
+      "chapter": "Chapter I — General Provisions",
+      "section_number": "2",
+      "title": "Definitions",
+      "text": "In this Sanhita, unless the context otherwise requires— (1) 'act' denotes a series of acts as well as a single act; (2) 'animal' denotes any living creature, other than a human being; (3) 'document' means any matter expressed or described upon any substance by means of letters, figures, or marks, or by more than one of those means, intended to be used, or which may be used, as evidence of that matter.",
+      "metadata": { "domain": "criminal_law", "type": "definition" }
+    },
+    {
+      "chapter": "Chapter VI — Offences Against the State",
+      "section_number": "147",
+      "title": "Waging or attempting to wage war against the Government of India",
+      "text": "Whoever wages war against the Government of India, or attempts to wage such war, or abets the waging of such war, shall be punished with death, or imprisonment for life and shall also be liable to fine.",
+      "metadata": { "domain": "criminal_law", "type": "offence", "punishment": "death or imprisonment for life" }
+    },
+    {
+      "chapter": "Chapter X — Offences Against Public Tranquility",
+      "section_number": "189",
+      "title": "Unlawful assembly",
+      "text": "An assembly of five or more persons is designated an 'unlawful assembly', if the common object of the persons composing that assembly is— (First) To overawe by criminal force, or show of criminal force, the Central Government or any State Government or Parliament or the Legislature of any State, or any public servant in the exercise of the lawful power of such public servant; or (Second) To resist the execution of any law, or of any legal process.",
+      "metadata": { "domain": "criminal_law", "type": "offence" }
+    },
+    {
+      "chapter": "Chapter XI — Offences Against Public Order",
+      "section_number": "103",
+      "title": "Murder",
+      "text": "Whoever commits murder shall be punished with death or imprisonment for life, and shall also be liable to fine. Exception 1: Culpable homicide is not murder if the offender, whilst deprived of the power of self-control by grave and sudden provocation, causes the death of the person who gave the provocation. Exception 2: Culpable homicide is not murder if the offender, in the exercise of the right of private defence of person or property, exceeds the power given to him by law and causes the death of the person against whom he is exercising such right.",
+      "metadata": { "domain": "criminal_law", "type": "offence", "punishment": "death or imprisonment for life", "formerly": "IPC Section 302" }
+    },
+    {
+      "chapter": "Chapter XI — Offences Against Public Order",
+      "section_number": "104",
+      "title": "Culpable homicide by causing death of person other than the person whose death was intended",
+      "text": "If a person, by doing anything which he intends or knows to be likely to cause death, commits culpable homicide by causing the death of any person, whose death he neither intends nor knows himself to be likely to cause, the culpable homicide committed by the offender is of the description of which it would have been if he had caused the death of the person whose death he intended or knew himself to be likely to cause.",
+      "metadata": { "domain": "criminal_law", "type": "offence", "formerly": "IPC Section 301" }
+    },
+    {
+      "chapter": "Chapter XI — Offences Against Public Order",
+      "section_number": "109",
+      "title": "Attempt to murder",
+      "text": "Whoever does any act with such intention or knowledge, and under such circumstances that, if he by that act caused death, he would be guilty of murder, shall be punished with imprisonment of either description for a term which may extend to ten years, and shall also be liable to fine; and if hurt is caused to any person by such act, the offender shall be punished with imprisonment for life or with imprisonment of either description for a term which may extend to ten years, and shall also be liable to fine.",
+      "metadata": { "domain": "criminal_law", "type": "offence", "punishment": "up to 10 years or life if hurt caused", "formerly": "IPC Section 307" }
+    },
+    {
+      "chapter": "Chapter XII — Offences Relating to Body",
+      "section_number": "63",
+      "title": "Rape",
+      "text": "A man is said to commit 'rape' if he— (a) penetrates his penis, to any extent, into the vagina, mouth, urethra or anus of a woman or makes her to do so with him or any other person; or (b) inserts, to any extent, any object or a part of the body, not being the penis, into the vagina, the urethra or anus of a woman or makes her to do so with him or any other person. Punishment: Rigorous imprisonment of not less than ten years, extendable to life, and fine.",
+      "metadata": { "domain": "criminal_law", "type": "offence", "punishment": "not less than 10 years to life", "formerly": "IPC Section 376" }
+    },
+    {
+      "chapter": "Chapter XII — Offences Relating to Body",
+      "section_number": "74",
+      "title": "Assault or use of criminal force on woman with intent to outrage her modesty",
+      "text": "Whoever assaults or uses criminal force to any woman, intending to outrage or knowing it to be likely that he will thereby outrage her modesty, shall be punished with imprisonment of either description for a term which shall not be less than one year but which may extend to five years, and shall also be liable to fine.",
+      "metadata": { "domain": "criminal_law", "type": "offence", "punishment": "1 to 5 years", "formerly": "IPC Section 354" }
+    },
+    {
+      "chapter": "Chapter XII — Offences Relating to Body",
+      "section_number": "85",
+      "title": "Cruelty by husband or relatives of husband",
+      "text": "Whoever, being the husband or the relative of the husband of a woman, subjects such woman to cruelty shall be punished with imprisonment for a term which may extend to three years and shall also be liable to fine. Explanation— For the purposes of this section, 'cruelty' means— (a) any wilful conduct which is of such a nature as is likely to drive the woman to commit suicide or to cause grave injury or danger to life, limb, or health (whether mental or physical) of the woman; or (b) harassment of the woman where such harassment is with a view to coercing her or any person related to her to meet any unlawful demand for any property or valuable security or is on account of failure by her or any person related to her to meet such demand.",
+      "metadata": { "domain": "criminal_law", "type": "offence", "punishment": "up to 3 years", "formerly": "IPC Section 498A" }
+    },
+    {
+      "chapter": "Chapter XII — Offences Relating to Body",
+      "section_number": "80",
+      "title": "Dowry death",
+      "text": "Where the death of a woman is caused by any burns or bodily injury or occurs under suspicious circumstances within seven years of her marriage and it is shown that soon before her death she was subjected to cruelty or harassment by her husband or any relative of her husband for, or in connection with, any demand for dowry, such death shall be called 'dowry death', and such husband or relative shall be deemed to have caused her death. Punishment: Imprisonment for a term not less than seven years extendable to life.",
+      "metadata": { "domain": "criminal_law", "type": "offence", "punishment": "not less than 7 years to life", "formerly": "IPC Section 304B" }
+    },
+    {
+      "chapter": "Chapter XIV — Offences Against Property",
+      "section_number": "303",
+      "title": "Theft",
+      "text": "Whoever intending to take dishonestly any moveable property out of the possession of any person without that person's consent, moves that property in order to such taking, is said to commit theft. The punishment for theft is imprisonment of either description for a term which may extend to three years, or with fine, or with both.",
+      "metadata": { "domain": "criminal_law", "type": "offence", "punishment": "up to 3 years", "formerly": "IPC Section 379" }
+    },
+    {
+      "chapter": "Chapter XIV — Offences Against Property",
+      "section_number": "309",
+      "title": "Robbery",
+      "text": "In all robbery there is either theft or extortion. When theft is robbery: Theft is 'robbery' if, in order to the committing of the theft, or in committing the theft, or in carrying away or attempting to carry away property obtained by the theft, the offender, for that end, voluntarily causes or attempts to cause to any person death or hurt or wrongful restraint, or fear of instant death or of instant hurt, or of instant wrongful restraint. Punishment: Rigorous imprisonment for a term which may extend to ten years, and fine.",
+      "metadata": { "domain": "criminal_law", "type": "offence", "punishment": "up to 10 years", "formerly": "IPC Section 392" }
+    },
+    {
+      "chapter": "Chapter XIV — Offences Against Property",
+      "section_number": "316",
+      "title": "Criminal breach of trust",
+      "text": "Whoever, being in any manner entrusted with property, or with any dominion over property, dishonestly misappropriates or converts to his own use that property, or dishonestly uses or disposes of that property in violation of any direction of law prescribing the mode in which such trust is to be discharged, or of any legal contract, express or implied, which he has made touching the discharge of such trust, or wilfully suffers any other person so to do, commits 'criminal breach of trust'. Punishment: Imprisonment up to three years or fine or both.",
+      "metadata": { "domain": "criminal_law", "type": "offence", "punishment": "up to 3 years", "formerly": "IPC Section 406" }
+    },
+    {
+      "chapter": "Chapter XIV — Offences Against Property",
+      "section_number": "318",
+      "title": "Cheating",
+      "text": "Whoever, by deceiving any person, fraudulently or dishonestly induces the person so deceived to deliver any property to any person, or to consent that any person shall retain any property, or intentionally induces the person so deceived to do or omit to do anything which he would not do or omit if he were not so deceived, and which act or omission causes or is likely to cause damage or harm to that person in body, mind, reputation, or property, is said to 'cheat'. Punishment for cheating and dishonestly inducing delivery of property: imprisonment up to seven years and fine.",
+      "metadata": { "domain": "criminal_law", "type": "offence", "punishment": "up to 7 years", "formerly": "IPC Section 420" }
+    },
+    {
+      "chapter": "Chapter XIX — Criminal Intimidation",
+      "section_number": "351",
+      "title": "Criminal intimidation",
+      "text": "Whoever threatens another with any injury to his person, reputation, or property, or to the person or reputation of any one in whom that person is interested, with intent to cause alarm to that person, or to cause that person to do any act which he is not legally bound to do, or to omit to do any act which that person is legally entitled to do, as the means of avoiding the execution of such threat, commits 'criminal intimidation'. Punishment: Imprisonment up to two years, or fine, or both. If threat to cause death or grievous hurt etc.: imprisonment up to seven years.",
+      "metadata": { "domain": "criminal_law", "type": "offence", "punishment": "up to 2 years (up to 7 if death threat)", "formerly": "IPC Section 506" }
+    }
+  ]
+}

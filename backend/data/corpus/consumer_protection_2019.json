@@ -1,0 +1,46 @@
+{
+  "act_name": "Consumer Protection Act",
+  "short_name": "CPA",
+  "year": 2019,
+  "jurisdiction": "India",
+  "domain": "consumer_protection",
+  "authority": "District Consumer Commission / State Commission / NCDRC",
+  "source_url": "https://consumerhelpline.gov.in",
+  "sections": [
+    {
+      "chapter": "Chapter I — Preliminary",
+      "section_number": "2(7)",
+      "title": "Consumer",
+      "text": "'Consumer' means any person who— (i) buys any goods for a consideration which has been paid or promised or partly paid and partly promised, or under any system of deferred payment and includes any user of such goods other than the person who buys such goods for consideration paid or promised or partly paid or partly promised, or under any system of deferred payment, when such use is made with the approval of such person, but does not include a person who obtains such goods for resale or for any commercial purpose; or (ii) hires or avails of any service for a consideration which has been paid or promised or partly paid and partly promised, or under any system of deferred payment and includes any beneficiary of such service other than the person who hires or avails of the services for consideration paid or promised, or partly paid and partly promised, or under any system of deferred payment, when such services are availed of with the approval of the first mentioned person, but does not include a person who avails of such service for any commercial purpose.",
+      "metadata": { "domain": "consumer_protection", "type": "definition" }
+    },
+    {
+      "chapter": "Chapter I — Preliminary",
+      "section_number": "2(47)",
+      "title": "Unfair trade practice",
+      "text": "'Unfair trade practice' means a trade practice which, for the purpose of promoting the sale, use or supply of any goods or for the provision of any service, adopts any unfair method or unfair or deceptive practice including— (i) making any statement, whether orally or in writing or by visible representation including by means of electronic record; (ix) not issuing bill or cash memo or receipt for the goods sold or services rendered in such manner as may be prescribed. Defective goods and deficiency in services are also included. E-commerce sellers refusing refunds for defective goods constitutes unfair trade practice.",
+      "metadata": { "domain": "consumer_protection", "type": "definition", "practical_note": "Covers e-commerce refund disputes" }
+    },
+    {
+      "chapter": "Chapter IV — Consumer Disputes Redressal Commission",
+      "section_number": "34",
+      "title": "Jurisdiction of District Commission",
+      "text": "The District Commission shall have jurisdiction to entertain complaints where the value of the goods or services paid as consideration, including compensation, if any, claimed does not exceed one crore rupees. The District Commission shall have jurisdiction to entertain complaints where the complainant ordinarily resides or personally works for gain or where the opposite party ordinarily resides or carries on business. A complaint can be filed online through the e-Daakhil portal (edaakhil.nic.in) without needing to visit the physical court.",
+      "metadata": { "domain": "consumer_protection", "type": "jurisdiction", "pecuniary_limit": "up to 1 crore", "online_filing": "edaakhil.nic.in" }
+    },
+    {
+      "chapter": "Chapter IV — Consumer Disputes Redressal Commission",
+      "section_number": "36",
+      "title": "Procedure on admission of complaint",
+      "text": "Every complaint filed under this Act shall be accompanied by such fee and payable in such manner as may be prescribed. On receipt of a complaint, the District Commission may, by order, admit the complaint for being proceeded with or reject it: Provided that a complaint shall not be rejected under this sub-section unless an opportunity of being heard has been given to the complainant. Where a complaint is admitted, the District Commission shall endeavour to settle the complaints through mediation.",
+      "metadata": { "domain": "consumer_protection", "type": "procedure" }
+    },
+    {
+      "chapter": "Chapter IV — Consumer Disputes Redressal Commission",
+      "section_number": "69",
+      "title": "Limitation period",
+      "text": "The District Commission, the State Commission or the National Commission shall not admit a complaint unless it is filed within two years from the date on which the cause of action has arisen. Notwithstanding anything contained in sub-section (1), a complaint may be entertained after the period specified in sub-section (1), if the complainant satisfies the District Commission, the State Commission or the National Commission, as the case may be, that he had sufficient cause for not filing the complaint within such period.",
+      "metadata": { "domain": "consumer_protection", "type": "limitation", "limitation_period": "2 years" }
+    }
+  ]
+}
