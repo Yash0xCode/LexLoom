@@ -17,7 +17,7 @@ export default function PrivacyPage() {
             Privacy Policy
           </h1>
           <p className="text-lg text-slate-600 dark:text-slate-400">
-            Learn how Nyaya Saathi collects, uses, and protects your data.
+            Learn how LexLoom collects, uses, and protects your data.
           </p>
         </div>
         

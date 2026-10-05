@@ -2,13 +2,10 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { 
-  BookOpen, Scale, ArrowLeft, Shield, CheckCircle2, AlertTriangle, 
-  Car, ShoppingBag, Landmark, Home, UserCheck, Lock, Search, ExternalLink 
-} from "lucide-react";
+import { BookOpen, ArrowLeft, Shield, Car, ShoppingBag, Landmark, Home, UserCheck, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { FadeIn } from "@/components/fade-in";
 
@@ -137,8 +134,6 @@ const RIGHTS_CATEGORIES = [
 
 export default function KnowYourRightsPage() {
   const [activeTab, setActiveTab] = useState("traffic");
-  const [searchQuery, setSearchQuery] = useState("");
-
   return (
     <FadeIn className="space-y-8 pb-12">
       {/* Header */}
@@ -148,7 +143,7 @@ export default function KnowYourRightsPage() {
             <ArrowLeft className="mr-1.5 size-3.5" /> Back to Dashboard
           </Link>
           <h1 className="text-3xl font-serif font-bold text-slate-900 flex items-center gap-3">
-            <BookOpen className="size-8 text-[#C49B63]" />
+            <BookOpen className="size-8 text-[#D7AE56]" />
             Know Your Rights
           </h1>
           <p className="text-slate-600 mt-1 text-base">
@@ -157,13 +152,16 @@ export default function KnowYourRightsPage() {
         </div>
 
         <Link href="/queries/new">
-          <Button className="bg-[#19201D] hover:bg-[#28352F] text-white shadow-md rounded-xl font-bold px-5">
+          <Button className="bg-[#10233B] hover:bg-[#1B3655] text-white shadow-md rounded-xl font-bold px-5">
             Ask Specific Question
           </Button>
         </Link>
       </div>
 
       {/* Tabs */}
+      <div role="note" className="rounded-lg border border-amber-300/70 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+        This overview is general information, not legal advice. Laws and procedures can change and may vary by state or circumstance. Verify the current rule with an official source or a qualified lawyer before acting.
+      </div>
       <Tabs defaultValue="traffic" value={activeTab} onValueChange={setActiveTab} className="space-y-6">
         <TabsList className="flex flex-wrap h-auto p-1.5 bg-slate-100/80 rounded-2xl gap-1 border border-slate-200">
           {RIGHTS_CATEGORIES.map((cat) => {
@@ -172,7 +170,7 @@ export default function KnowYourRightsPage() {
               <TabsTrigger
                 key={cat.id}
                 value={cat.id}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all data-[state=active]:bg-[#19201D] data-[state=active]:text-[#C49B63] data-[state=active]:shadow-md"
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all data-[state=active]:bg-[#10233B] data-[state=active]:text-[#D7AE56] data-[state=active]:shadow-md"
               >
                 <Icon className="size-4" />
                 {cat.title}
@@ -183,8 +181,8 @@ export default function KnowYourRightsPage() {
 
         {RIGHTS_CATEGORIES.map((cat) => (
           <TabsContent key={cat.id} value={cat.id} className="space-y-6">
-            <div className="p-6 rounded-2xl bg-gradient-to-r from-[#19201D] to-[#28352F] text-white space-y-2 border border-slate-800">
-              <h2 className="text-xl font-serif font-bold text-[#C49B63] flex items-center gap-2">
+            <div className="p-6 rounded-2xl bg-gradient-to-r from-[#10233B] to-[#1B3655] text-white space-y-2 border border-slate-800">
+              <h2 className="text-xl font-serif font-bold text-[#D7AE56] flex items-center gap-2">
                 <cat.icon className="size-6" /> {cat.title}
               </h2>
               <p className="text-sm text-slate-300">{cat.description}</p>
@@ -192,11 +190,11 @@ export default function KnowYourRightsPage() {
 
             <div className="grid grid-cols-1 gap-6">
               {cat.items.map((item, idx) => (
-                <Card key={idx} className="shadow-sm border-[#EAE5D9] bg-white">
+                <Card key={idx} className="shadow-sm border-[#DEE3EA] bg-white">
                   <CardContent className="p-6 space-y-4">
                     <div className="flex items-start justify-between gap-4">
                       <h3 className="text-lg font-bold text-slate-900">{item.heading}</h3>
-                      <Badge className="bg-[#19201D] text-[#C49B63] font-mono text-[11px] shrink-0">
+                      <Badge className="bg-[#10233B] text-[#D7AE56] font-mono text-[11px] shrink-0">
                         {item.rule}
                       </Badge>
                     </div>

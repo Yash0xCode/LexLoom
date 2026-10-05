@@ -9,7 +9,10 @@ import type {
   Notification,
   ProfileStats,
   LegalSearchResponse,
+  DashboardSummary,
 } from "@/lib/types";
+
+export type { LegalSearchResponse };
 
 let activeBaseUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
 
@@ -170,6 +173,62 @@ export async function getCase(caseId: string): Promise<Case> {
   return apiClient<Case>(`/cases/${caseId}`);
 }
 
+export async function fetchDashboard(): Promise<DashboardSummary> {
+  return apiClient<DashboardSummary>("/dashboard");
+}
+
+export async function updateCase(caseId: string, data: Partial<Pick<Case, "title" | "description" | "location">>): Promise<Case> {
+  return apiClient<Case>(`/cases/${caseId}`, { method: "PATCH", body: JSON.stringify(data) });
+}
+
+export async function archiveCase(caseId: string): Promise<{ detail: string }> {
+  return apiClient<{ detail: string }>(`/cases/${caseId}`, { method: "DELETE" });
+}
+
+export async function updateCaseStatus(caseId: string, status: string): Promise<Case> {
+  return apiClient<Case>(`/cases/${caseId}/status`, { method: "PATCH", body: JSON.stringify({ status }) });
+}
+
+export async function openChatSession(caseId: string): Promise<{ id: string; case_id: string; title: string; created_at: string }> {
+  return apiClient(`/cases/${caseId}/chat/session`, { method: "POST" });
+}
+
+export async function fetchTimeline(caseId: string): Promise<import("@/lib/types").TimelineEvent[]> {
+  return apiClient(`/cases/${caseId}/timeline`);
+}
+
+export async function createTimelineEvent(caseId: string, data: Pick<import("@/lib/types").TimelineEvent, "event_date" | "title" | "description">): Promise<import("@/lib/types").TimelineEvent> {
+  return apiClient(`/cases/${caseId}/timeline`, { method: "POST", body: JSON.stringify(data) });
+}
+
+export async function updateTimelineEvent(caseId: string, eventId: string, data: Partial<Pick<import("@/lib/types").TimelineEvent, "event_date" | "title" | "description">>): Promise<import("@/lib/types").TimelineEvent> {
+  return apiClient(`/cases/${caseId}/timeline/${eventId}`, { method: "PATCH", body: JSON.stringify(data) });
+}
+
+export async function deleteTimelineEvent(caseId: string, eventId: string): Promise<unknown> {
+  return apiClient(`/cases/${caseId}/timeline/${eventId}`, { method: "DELETE" });
+}
+
+export async function fetchCaseNotes(caseId: string): Promise<import("@/lib/types").Note[]> {
+  return apiClient(`/cases/${caseId}/notes`);
+}
+
+export async function createCaseNote(caseId: string, data: Pick<import("@/lib/types").Note, "title" | "content">): Promise<import("@/lib/types").Note> {
+  return apiClient(`/cases/${caseId}/notes`, { method: "POST", body: JSON.stringify(data) });
+}
+
+export async function updateCaseNote(caseId: string, noteId: string, data: Partial<Pick<import("@/lib/types").Note, "title" | "content">>): Promise<import("@/lib/types").Note> {
+  return apiClient(`/cases/${caseId}/notes/${noteId}`, { method: "PATCH", body: JSON.stringify(data) });
+}
+
+export async function deleteCaseNote(caseId: string, noteId: string): Promise<unknown> {
+  return apiClient(`/cases/${caseId}/notes/${noteId}`, { method: "DELETE" });
+}
+
+export async function updateActionPlanStep(caseId: string, stepIndex: number, status: string): Promise<unknown> {
+  return apiClient(`/cases/${caseId}/action-plan/steps/${stepIndex}`, { method: "PATCH", body: JSON.stringify({ status }) });
+}
+
 export async function legalSearch(request: {
   query: string;
   case_id?: string;
@@ -203,8 +262,8 @@ export async function sendChatMessage(
   });
 }
 
-export async function getMessages(caseId: string): Promise<{ id: string; role: string; content: string; timestamp: string }[]> {
-  return apiClient<{ id: string; role: string; content: string; timestamp: string }[]>(`/cases/${caseId}/messages`);
+export async function getMessages(caseId: string): Promise<{ id: string; role: string; content: string; timestamp: string; citations?: import("@/lib/types").Citation[] }[]> {
+  return apiClient<{ id: string; role: string; content: string; timestamp: string; citations?: import("@/lib/types").Citation[] }[]>(`/cases/${caseId}/messages`);
 }
 
 export async function sendChatMessageStream(

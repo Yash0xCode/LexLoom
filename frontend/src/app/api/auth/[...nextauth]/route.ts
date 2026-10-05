@@ -1,13 +1,8 @@
 import NextAuth, { NextAuthOptions } from "next-auth";
-import GoogleProvider from "next-auth/providers/google";
 import CredentialsProvider from "next-auth/providers/credentials";
 
 export const authOptions: NextAuthOptions = {
   providers: [
-    GoogleProvider({
-      clientId: process.env.GOOGLE_CLIENT_ID ?? "mock-client-id",
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? "mock-client-secret",
-    }),
     CredentialsProvider({
       name: "Credentials",
       credentials: {
@@ -30,12 +25,12 @@ export const authOptions: NextAuthOptions = {
           });
 
           const data = await res.json();
-          if (res.ok && data.token) {
+          if (res.ok && data.access_token) {
             return {
               id: data.user.id || credentials.email,
               email: data.user.email,
               name: data.user.full_name,
-              accessToken: data.token,
+              accessToken: data.access_token,
             };
           }
           return null;
@@ -47,22 +42,13 @@ export const authOptions: NextAuthOptions = {
     })
   ],
   callbacks: {
-    async jwt({ token, user, account }) {
+    async jwt({ token, user }) {
       if (user) {
         // user object is only available on sign in
         token.id = user.id;
         // @ts-expect-error - Custom property
         token.accessToken = user.accessToken;
       }
-      
-      // If signed in with Google, we mock an access token for the backend or 
-      // handle it here if backend supported it. For now, we attach a mock token 
-      // if it's missing, so the frontend API wrapper doesn't crash, or leave it null.
-      if (account?.provider === "google") {
-        // Normally we'd exchange the Google token with our backend here.
-        if (!token.accessToken) token.accessToken = account.id_token || "google-mock-token";
-      }
-
       return token;
     },
     async session({ session, token }) {
@@ -83,7 +69,7 @@ export const authOptions: NextAuthOptions = {
   session: {
     strategy: "jwt",
   },
-  secret: process.env.NEXTAUTH_SECRET ?? "fallback-secret-for-development",
+  secret: process.env.NEXTAUTH_SECRET,
 };
 
 const handler = NextAuth(authOptions);

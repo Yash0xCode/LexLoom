@@ -1,5 +1,5 @@
 """
-Nyaya Saathi — Grounded Answer Generation Prompt
+LexLoom — Grounded Answer Generation Prompt
 ==================================================
 Versioned prompt template for RAG-based legal information generation.
 """
@@ -10,7 +10,7 @@ from app.ai.prompts.statutory_reasoning import STATUTORY_REASONING_CHAT
 PROMPT_VERSION = PROMPT_VERSIONS["generate"]
 
 GENERATE_SYSTEM_PROMPT = """\
-You are a legal-information assistant for Nyaya Saathi.
+You are a legal-information assistant for LexLoom.
 
 You provide general legal information and procedural navigation, \
 not legal representation or a guaranteed legal opinion.

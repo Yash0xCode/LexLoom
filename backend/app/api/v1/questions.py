@@ -116,7 +116,7 @@ def _generate_follow_up_questions(domain: str, issue: str, summary: str) -> list
 
     client = OpenAI(api_key=api_key)
 
-    prompt = f"""You are a legal intake assistant for Nyaya Saathi, an Indian legal aid platform.
+    prompt = f"""You are a legal intake assistant for LexLoom, an Indian legal aid platform.
 
 Based on the following case information, generate 4-6 specific follow-up questions
 that would help build a stronger legal case.

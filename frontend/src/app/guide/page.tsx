@@ -17,7 +17,7 @@ export default function GuidePage() {
             User Guide
           </h1>
           <p className="text-lg text-slate-600 dark:text-slate-400">
-            A comprehensive guide to using the Nyaya Saathi platform effectively.
+            A comprehensive guide to using the LexLoom platform effectively.
           </p>
         </div>
         

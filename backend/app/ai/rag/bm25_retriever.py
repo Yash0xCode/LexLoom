@@ -29,12 +29,12 @@ from app.core.config import settings
 
 logger = logging.getLogger("lexloom.rag.bm25")
 
-# ---- constants ----------------------------------------------------------
+#---- constants ----------------------------------------------------------
 
 _TOKEN_RE = re.compile(r"[A-Za-z0-9]+")
 
 
-# ---- data models --------------------------------------------------------
+#---- data models --------------------------------------------------------
 
 @dataclass
 class BM25SearchResult:
@@ -74,7 +74,7 @@ class BM25Index:
         self._lock = threading.Lock()
         self._bm25 = None  # BM25Okapi instance
         self._chunk_ids: List[str] = []
-        self._chunks: List[Dict[str, Any]] = []  # Full chunk metadata
+        self._chunks: List[Dict[str, Any]] = []  
         self._loaded = False
         self._index_path = Path(settings.BM25_INDEX_PATH)
 

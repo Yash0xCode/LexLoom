@@ -22,17 +22,19 @@ def register(payload: UserCreate, db: Session = Depends(get_db)):
             status_code=status.HTTP_409_CONFLICT,
             detail="Email already registered",
         )
-    existing_username = db.query(User).filter(User.username == payload.username).first()
-    if existing_username:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Username already taken",
-        )
+    username = payload.username if payload.username else payload.email.split("@")[0].lower()
+    if payload.username:
+        existing_username = db.query(User).filter(User.username == payload.username).first()
+        if existing_username:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Username already taken",
+            )
 
     user = User(
         email=payload.email,
-        username=payload.username,
-        full_name=payload.full_name,
+        username=username,
+        full_name=payload.full_name or username,
         password_hash=hash_password(payload.password),
     )
     db.add(user)

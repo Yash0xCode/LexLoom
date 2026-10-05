@@ -4,6 +4,7 @@ import { useState, useCallback } from "react";
 import { useDropzone } from "react-dropzone";
 import { UploadCloud, File, X, CheckCircle2, AlertCircle } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { useReducedMotion } from "framer-motion";
 
 import { Button } from "@/components/ui/button";
 import { useFileUpload } from "@/hooks/use-file-upload";
@@ -16,8 +17,9 @@ interface FileUploadProps {
 
 export function FileUpload({ caseId, onUploadSuccess }: FileUploadProps) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const { upload, isUploading, progress, error, result, reset, validate } = useFileUpload();
+  const { upload, isUploading, error, result, reset, validate } = useFileUpload();
   const [localError, setLocalError] = useState<string | null>(null);
+  const reduceMotion = useReducedMotion();
 
   const onDrop = useCallback((acceptedFiles: File[], fileRejections: unknown[]) => {
     setLocalError(null);
@@ -45,9 +47,10 @@ export function FileUpload({ caseId, onUploadSuccess }: FileUploadProps) {
       "application/pdf": [".pdf"],
       "image/png": [".png"],
       "image/jpeg": [".jpg", ".jpeg"],
-      "image/webp": [".webp"],
+      "text/plain": [".txt"],
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"],
     },
-    maxSize: 10 * 1024 * 1024, // 10MB
+    maxSize: 25 * 1024 * 1024,
   });
 
   const handleUpload = async () => {
@@ -85,7 +88,7 @@ export function FileUpload({ caseId, onUploadSuccess }: FileUploadProps) {
           </div>
           <h3 className="mb-1 text-sm font-semibold">Click to upload or drag and drop</h3>
           <p className="text-xs text-muted-foreground">
-            PDF, PNG, JPG or WebP (max 10MB)
+            PDF, DOCX, TXT, PNG, JPG or JPEG (max 25MB)
           </p>
         </div>
       )}
@@ -123,16 +126,10 @@ export function FileUpload({ caseId, onUploadSuccess }: FileUploadProps) {
       {isUploading && (
         <div className="space-y-2">
           <div className="flex justify-between text-xs text-muted-foreground">
-            <span>Uploading & Analyzing...</span>
-            <span>{progress}%</span>
+            <span>Uploading and processing…</span>
           </div>
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-secondary">
-            <motion.div
-              className="h-full bg-primary"
-              initial={{ width: 0 }}
-              animate={{ width: `${progress}%` }}
-              transition={{ ease: "linear" }}
-            />
+          <div role="progressbar" aria-label="Evidence upload and processing in progress" aria-valuetext="In progress" className="h-1.5 w-full overflow-hidden rounded-full bg-secondary">
+            <motion.div className="h-full w-2/5 rounded-full bg-primary" animate={reduceMotion ? { x: 0 } : { x: ["-100%", "250%"] }} transition={{ duration: 1.2, repeat: reduceMotion ? 0 : Infinity, ease: "linear" }} />
           </div>
         </div>
       )}
@@ -152,19 +149,43 @@ export function FileUpload({ caseId, onUploadSuccess }: FileUploadProps) {
         </Button>
       )}
 
-      {/* Success Result */}
+      {/* Processing result */}
       {result && (
         <motion.div
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
-          className="rounded-xl border border-success/30 bg-success/5 p-4"
+          className={cn(
+            "rounded-xl border p-4",
+            result.processing_status === "FAILED"
+              ? "border-destructive/30 bg-destructive/5"
+              : result.processing_status === "PROCESSING"
+                ? "border-primary/30 bg-primary/5"
+                : "border-success/30 bg-success/5",
+          )}
         >
-          <div className="mb-4 flex items-center gap-2 text-success">
-            <CheckCircle2 className="size-5" />
-            <span className="font-semibold">Evidence Analyzed Successfully</span>
+          <div className={cn(
+            "mb-4 flex items-center gap-2",
+            result.processing_status === "FAILED"
+              ? "text-destructive"
+              : result.processing_status === "PROCESSING"
+                ? "text-primary"
+                : "text-success",
+          )}>
+            {result.processing_status === "FAILED" ? <AlertCircle className="size-5" /> : <CheckCircle2 className="size-5" />}
+            <span className="font-semibold">
+              {result.processing_status === "FAILED"
+                ? "Evidence processing failed"
+                : result.processing_status === "PROCESSING"
+                  ? "Evidence is still processing"
+                  : "Evidence processed successfully"}
+            </span>
           </div>
+
+          {result.processing_status === "FAILED" && typeof result.metadata_json?.processing_error === "string" && (
+            <p role="alert" className="mb-4 text-sm text-destructive">{result.metadata_json.processing_error}</p>
+          )}
           
-          <div className="space-y-3 text-sm">
+          {result.processing_status !== "FAILED" && <div className="space-y-3 text-sm">
             <div>
               <span className="font-medium text-foreground">Extracted Dates:</span>
               <div className="mt-1 flex flex-wrap gap-1">
@@ -197,7 +218,7 @@ export function FileUpload({ caseId, onUploadSuccess }: FileUploadProps) {
                 ) : <span className="text-muted-foreground text-xs">None found</span>}
               </div>
             </div>
-          </div>
+          </div>}
 
           <Button variant="outline" className="w-full mt-4" onClick={removeFile}>
             Upload Another

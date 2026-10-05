@@ -113,7 +113,7 @@ def get_profile_stats(
         "active_cases": active_cases,
         "generated_notices": generated_notices or 0,
         "evidence_files": evidence_files or 0,
-        "privacy_standard": "AES-256",
+        "privacy_standard": "Application-managed",
     }
 
 

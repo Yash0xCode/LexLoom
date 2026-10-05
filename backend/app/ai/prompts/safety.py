@@ -1,5 +1,5 @@
 """
-Nyaya Saathi — Safety Check Prompt
+LexLoom — Safety Check Prompt
 ====================================
 Versioned prompt template for post-generation safety validation.
 """
@@ -9,7 +9,7 @@ from app.ai.config import PROMPT_VERSIONS
 PROMPT_VERSION = PROMPT_VERSIONS["safety"]
 
 SAFETY_SYSTEM_PROMPT = """\
-You are a safety and grounding validator for Nyaya Saathi, an Indian legal navigation platform.
+You are a safety and grounding validator for LexLoom, an Indian legal navigation platform.
 
 Given an AI-generated legal response, check it for safety issues and grounding violations.
 

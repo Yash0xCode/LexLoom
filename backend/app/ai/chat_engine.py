@@ -1,5 +1,5 @@
 """
-Nyaya Saathi — Dynamic Conversational AI Legal Reasoner & Navigator
+LexLoom — Dynamic Conversational AI Legal Reasoner & Navigator
 Provides deep, context-aware, highly intelligent legal guidance for Indian citizens.
 """
 
@@ -44,7 +44,7 @@ def generate_dynamic_chat_response(
     from app.ai.prompts.statutory_reasoning import STATUTORY_REASONING_CHAT
 
     system_prompt = (
-        f"You are Nyaya Saathi, an elite AI Indian Legal Navigator and Pair Counsel for citizens.\n"
+        f"You are LexLoom, an elite AI Indian Legal Navigator and Pair Counsel for citizens.\n"
         f"Active Case Dossier:\n"
         f"- Legal Domain: {domain_clean}\n"
         f"- Core Issue: {issue_clean}\n"

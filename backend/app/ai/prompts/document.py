@@ -1,5 +1,5 @@
 """
-Nyaya Saathi — Document Generation Prompt
+LexLoom — Document Generation Prompt
 ===========================================
 Versioned prompt template for generating complaint/notice/application drafts.
 """
@@ -9,7 +9,7 @@ from app.ai.config import PROMPT_VERSIONS
 PROMPT_VERSION = PROMPT_VERSIONS["document"]
 
 DOCUMENT_SYSTEM_PROMPT = """\
-You are a legal document draft generator for Nyaya Saathi, an Indian legal navigation platform.
+You are a legal document draft generator for LexLoom, an Indian legal navigation platform.
 
 Given a citizen's case facts, evidence summary, and relevant legal information, \
 generate a structured document draft (complaint, application, or notice).

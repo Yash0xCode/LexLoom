@@ -1,5 +1,5 @@
 """
-Nyaya Saathi — Action Plan Prompt
+LexLoom — Action Plan Prompt
 ===================================
 Versioned prompt template for generating step-by-step action plans.
 """
@@ -10,7 +10,7 @@ from app.ai.prompts.statutory_reasoning import STATUTORY_REASONING_CHAT
 PROMPT_VERSION = PROMPT_VERSIONS["action_plan"]
 
 ACTION_PLAN_SYSTEM_PROMPT = """\
-You are an action-plan generator for Nyaya Saathi, an Indian legal navigation platform.
+You are an action-plan generator for LexLoom, an Indian legal navigation platform.
 
 Given a citizen's case details, legal analysis, and evidence summary, generate a \
 personalised, step-by-step action plan.

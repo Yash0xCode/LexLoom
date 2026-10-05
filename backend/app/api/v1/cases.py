@@ -9,10 +9,10 @@ from sqlalchemy.orm import Session
 from app.api.dependencies import get_db, get_current_user
 from app.models.user import User
 from app.models.case import Case
-from app.models.case_question import CaseQuestion
+from app.models.ai_chat import AISession, ChatMessageModel
 from app.schemas.case import (
     CaseCreate, CaseResponse, CaseUpdate, CaseStatusUpdate,
-    ChatMessage, ChatResponse, MessageResponse, VALID_STATUSES,
+    ChatMessage, ChatResponse, MessageResponse, ChatSessionResponse, VALID_STATUSES,
 )
 from app.services.case_service import classify_and_create_case, handle_chat_stream
 
@@ -196,11 +196,6 @@ def chat(
     if not case:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Case not found")
 
-    # Persist the user message
-    user_msg = CaseQuestion(case_id=case_id, question=payload.message, role="user")
-    db.add(user_msg)
-    db.commit()
-
     return handle_chat(db, case, payload.message)
 
 
@@ -215,11 +210,6 @@ def chat_stream(
     case = db.query(Case).filter(Case.id == case_id, Case.user_id == user.id).first()
     if not case:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Case not found")
-
-    # Persist the user message
-    user_msg = CaseQuestion(case_id=case_id, question=payload.message, role="user")
-    db.add(user_msg)
-    db.commit()
 
     return StreamingResponse(
         handle_chat_stream(db, case, payload.message),
@@ -238,19 +228,54 @@ def get_messages(
     if not case:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Case not found")
 
+    session = (
+        db.query(AISession)
+        .filter(AISession.case_id == case_id, AISession.user_id == user.id)
+        .order_by(AISession.created_at.desc(), AISession.id.desc())
+        .first()
+    )
+    if not session:
+        return []
+
     messages = (
-        db.query(CaseQuestion)
-        .filter(CaseQuestion.case_id == case_id)
-        .order_by(CaseQuestion.timestamp)
+        db.query(ChatMessageModel)
+        .filter(ChatMessageModel.session_id == session.id)
+        .order_by(ChatMessageModel.created_at.asc())
         .all()
     )
 
     return [
         MessageResponse(
             id=m.id,
-            role=m.role,
-            content=m.question,
-            timestamp=m.timestamp,
+            role=m.sender,
+            content=m.message_text,
+            timestamp=m.created_at,
+            citations=(m.verified_citations or {}).get("citations", []) if m.sender == "assistant" else [],
         )
         for m in messages
     ]
+
+
+@router.post("/{case_id}/chat/session", response_model=ChatSessionResponse)
+def open_chat_session(
+    case_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Open the one existing chat session associated with this case, creating it if needed."""
+    case = db.query(Case).filter(Case.id == case_id, Case.user_id == user.id).first()
+    if not case:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Case not found")
+
+    session = (
+        db.query(AISession)
+        .filter(AISession.case_id == case_id, AISession.user_id == user.id)
+        .order_by(AISession.created_at.desc())
+        .first()
+    )
+    if not session:
+        session = AISession(user_id=user.id, case_id=case.id, title=case.title or "Legal Case Chat")
+        db.add(session)
+        db.commit()
+        db.refresh(session)
+    return session

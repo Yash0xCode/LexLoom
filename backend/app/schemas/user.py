@@ -8,7 +8,7 @@ from typing import Optional
 class UserCreate(BaseModel):
     """Payload for POST /auth/register."""
     email: EmailStr
-    username: str
+    username: Optional[str] = None
     password: str
     full_name: str | None = None
 

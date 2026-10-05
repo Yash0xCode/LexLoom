@@ -1,5 +1,5 @@
 """
-Hierarchical legal text chunker for Nyaya Saathi.
+Hierarchical legal text chunker for LexLoom.
 
 Parses statutory Acts and legal rules, preserving full hierarchical context:
 Act -> Chapter -> Section -> Statutory Provision + Metadata.

@@ -15,8 +15,14 @@ import { useAuthStore } from "@/store/auth-store";
  */
 export function useAuth(requireAuth = true) {
   const router = useRouter();
-  const { user, isAuthenticated, isLoading, error, isHydrated, login, register, logout, clearError } =
+  const { user, isAuthenticated, isLoading, error, isHydrated, sessionValidated, fetchProfile, login, register, logout, clearError } =
     useAuthStore();
+
+  useEffect(() => {
+    if (isHydrated && isAuthenticated && !sessionValidated && !isLoading) {
+      void fetchProfile();
+    }
+  }, [isHydrated, isAuthenticated, sessionValidated, isLoading, fetchProfile]);
 
   useEffect(() => {
     // Only redirect if hydration is complete, auth is required, and not authenticated
@@ -30,6 +36,7 @@ export function useAuth(requireAuth = true) {
     isAuthenticated,
     isLoading,
     isHydrated,
+    sessionValidated,
     error,
     login,
     register,

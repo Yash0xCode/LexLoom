@@ -4,12 +4,11 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { 
-  MessageSquare, ArrowLeft, Send, Sparkles, Loader2, BookOpen, 
-  Scale, ShieldCheck, CheckCircle2, FileText, Upload, AlertCircle, Copy, Check 
+  ArrowLeft, Send, Sparkles, Loader2, BookOpen,
+  Scale, ShieldCheck, CheckCircle2, FileText, AlertCircle, Copy, Check
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -30,16 +29,19 @@ export default function AskLegalQuestionPage() {
   const [question, setQuestion] = useState("");
   const [selectedDomain, setSelectedDomain] = useState("traffic");
   const [selectedState, setSelectedState] = useState("maharashtra");
-  const [attachment, setAttachment] = useState<File | null>(null);
 
   const [isGenerating, setIsGenerating] = useState(false);
   const [aiResponse, setAiResponse] = useState<string | null>(null);
   const [citedProvisions, setCitedProvisions] = useState<string[]>([]);
-  const [recommendedAction, setRecommendedAction] = useState<string | null>(null);
+  const [legalDisclaimer, setLegalDisclaimer] = useState<string | null>(null);
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "error">("idle");
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [groundingStatus, setGroundingStatus] = useState<string>("needs_repair");
   const [groundingWarnings, setGroundingWarnings] = useState<string[]>([]);
   const [sources, setSources] = useState<api.LegalSearchResponse["sources"]>([]);
   const [copied, setCopied] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [researchSucceeded, setResearchSucceeded] = useState(false);
 
   const handleQuickQuestion = (text: string, domainId: string) => {
     setQuestion(text);
@@ -53,9 +55,11 @@ export default function AskLegalQuestionPage() {
     setIsGenerating(true);
     setAiResponse("");
     setCitedProvisions([]);
-    setRecommendedAction(null);
+    setLegalDisclaimer(null);
     setGroundingWarnings([]);
     setSources([]);
+    setSearchError(null);
+    setResearchSucceeded(false);
 
     try {
       const result = await api.legalSearch({
@@ -68,33 +72,31 @@ export default function AskLegalQuestionPage() {
           `${citation.valid === false || citation.supported === false ? "[Warning] " : ""}${citation.act}${citation.section_number ? ` Section ${citation.section_number}` : ""}`
         )
       );
-      setRecommendedAction(result.disclaimer);
+      setLegalDisclaimer(result.disclaimer);
       setGroundingStatus(result.grounding_status);
       setGroundingWarnings(result.grounding_warnings || []);
       setSources(result.sources);
-      const stored = JSON.parse(window.localStorage.getItem("lexloom-legal-queries") || "[]") as object[];
-      const historyItem = {
-        id: crypto.randomUUID(),
-        question,
-        category: DOMAINS.find((domain) => domain.id === selectedDomain)?.label || selectedDomain,
-        state: selectedState,
-        date: new Date().toLocaleDateString(),
-        status: "Answered" as const,
-        summaryResponse: result.answer,
-        sectionsCited: result.citations.map((citation) =>
-          `${citation.act}${citation.section_number ? ` Section ${citation.section_number}` : ""}`
-        ),
-        actionStep: result.disclaimer,
-      };
-      window.localStorage.setItem(
-        "lexloom-legal-queries",
-        JSON.stringify([historyItem, ...stored].slice(0, 50))
-      );
+      setResearchSucceeded(true);
     } catch (error) {
       setGroundingStatus("needs_repair");
-      setAiResponse(error instanceof Error ? error.message : "Legal search is temporarily unavailable.");
+      setAiResponse(null);
+      setSearchError(error instanceof Error ? error.message : "Legal search is temporarily unavailable.");
     } finally {
       setIsGenerating(false);
+    }
+  };
+
+  const handleSaveAsCase = async () => {
+    if (!researchSucceeded || !aiResponse || saveState === "saving") return;
+    setSaveState("saving");
+    setSaveError(null);
+    try {
+      const location = [...INDIAN_STATES, ...UNION_TERRITORIES].find((state) => state.value === selectedState)?.label || selectedState;
+      const caseItem = await api.createCase(`${question.trim()}\n\nLegal topic: ${selectedDomain}`, location);
+      router.push(`/cases/${caseItem.id}/chat`);
+    } catch (error) {
+      setSaveState("error");
+      setSaveError(error instanceof Error ? error.message : "Could not save this question as a case.");
     }
   };
 
@@ -125,12 +127,12 @@ export default function AskLegalQuestionPage() {
           Ask a Legal Question
         </h1>
         <p className="text-slate-600 text-base">
-          Describe your legal query in simple language. Nyaya AI analyzes Indian Acts, Constitution articles, and court precedents to provide instant guidance.
+          Describe your concern to search the legal sources currently available to LexLoom. Review the cited provisions and source passages with the answer.
         </p>
       </div>
 
       {/* Main Form */}
-      <Card className="shadow-sm border-[#EAE5D9] bg-white">
+      <Card className="shadow-sm border-[#DEE3EA] bg-white">
         <CardContent className="p-6 space-y-6">
           {/* Domain Category Selector */}
           <div className="space-y-3">
@@ -143,7 +145,7 @@ export default function AskLegalQuestionPage() {
                   onClick={() => setSelectedDomain(d.id)}
                   className={`p-3 rounded-xl border text-left flex items-center gap-3 transition-all ${
                     selectedDomain === d.id
-                      ? "bg-[#19201D] text-[#C49B63] border-[#19201D] font-semibold shadow-sm"
+                      ? "bg-[#10233B] text-[#D7AE56] border-[#10233B] font-semibold shadow-sm"
                       : "bg-slate-50/50 text-slate-700 border-slate-200 hover:bg-slate-100"
                   }`}
                 >
@@ -163,7 +165,7 @@ export default function AskLegalQuestionPage() {
               id="state_select"
               value={selectedState}
               onChange={(e) => setSelectedState(e.target.value)}
-              className="flex h-10 w-full rounded-xl border border-[#EAE5D9] bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#C49B63]"
+              className="flex h-10 w-full rounded-xl border border-[#DEE3EA] bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#D7AE56]"
             >
               <optgroup label="States (28)">
                 {INDIAN_STATES.map((st) => (
@@ -196,49 +198,27 @@ export default function AskLegalQuestionPage() {
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}
                 placeholder="Example: Traffic police stopped me in Pune and took my bike keys. Is this legal under traffic rules?"
-                className="min-h-[140px] text-base p-4 rounded-xl border-[#EAE5D9]"
+                className="min-h-[140px] text-base p-4 rounded-xl border-[#DEE3EA]"
                 required
               />
             </div>
 
-            {/* Attachment Button */}
             <div className="flex items-center justify-between">
-              <div>
-                <input
-                  type="file"
-                  id="query-file"
-                  className="hidden"
-                  onChange={(e) => {
-                    if (e.target.files && e.target.files[0]) {
-                      setAttachment(e.target.files[0]);
-                    }
-                  }}
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => document.getElementById("query-file")?.click()}
-                  className="text-xs border-[#EAE5D9]"
-                >
-                  <Upload className="mr-1.5 size-3.5" />
-                  {attachment ? attachment.name : "Attach Photo/Notice (Optional)"}
-                </Button>
-              </div>
+              <span className="max-w-xs text-xs text-muted-foreground">For document analysis, upload evidence inside a case workspace.</span>
 
               <Button
                 type="submit"
                 disabled={!question.trim() || isGenerating}
-                className="bg-[#19201D] hover:bg-[#28352F] text-white font-bold px-6 rounded-xl shadow-md"
+                className="bg-[#10233B] hover:bg-[#1B3655] text-white font-bold px-6 rounded-xl shadow-md"
               >
                 {isGenerating ? (
                   <>
-                    <Loader2 className="mr-2 size-4 animate-spin text-[#C49B63]" />
+                    <Loader2 className="mr-2 size-4 animate-spin text-[#D7AE56]" />
                     Analyzing Legal Sections...
                   </>
                 ) : (
                   <>
-                    Get AI Legal Guidance <Send className="ml-2 size-4 text-[#C49B63]" />
+                    Get AI Legal Guidance <Send className="ml-2 size-4 text-[#D7AE56]" />
                   </>
                 )}
               </Button>
@@ -254,34 +234,36 @@ export default function AskLegalQuestionPage() {
                 onClick={() => handleQuickQuestion("Is DigiLocker DL valid for traffic police check in India?", "traffic")}
                 className="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1 rounded-full transition-colors"
               >
-                "Is DigiLocker DL valid for traffic police check?"
+                &ldquo;Is DigiLocker DL valid for a traffic police check?&rdquo;
               </button>
               <button
                 type="button"
                 onClick={() => handleQuickQuestion("E-commerce site refusing refund for damaged delivery.", "consumer")}
                 className="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1 rounded-full transition-colors"
               >
-                "Refusing refund for damaged delivery"
+                &ldquo;Refusing refund for a damaged delivery&rdquo;
               </button>
               <button
                 type="button"
                 onClick={() => handleQuickQuestion("Money debited without OTP. Bank refusing liability.", "cyber")}
                 className="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1 rounded-full transition-colors"
               >
-                "Unauthorized bank debit without OTP"
+                &ldquo;Unauthorized bank debit without OTP&rdquo;
               </button>
             </div>
           </div>
         </CardContent>
       </Card>
 
+      {searchError && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">{searchError}</p>}
+
       {/* AI Generated Legal Guidance Output */}
       {aiResponse && (
-        <Card className="shadow-lg border-[#C49B63]/40 bg-gradient-to-b from-[#FDFBF7] to-white overflow-hidden">
-          <div className="bg-[#19201D] px-6 py-4 flex items-center justify-between text-white">
+        <Card className="shadow-lg border-[#D7AE56]/40 bg-gradient-to-b from-[#FFFFFF] to-white overflow-hidden">
+          <div className="bg-[#10233B] px-6 py-4 flex items-center justify-between text-white">
             <div className="flex items-center gap-2">
-              <Scale className="size-5 text-[#C49B63]" />
-              <h3 className="font-serif font-bold text-base text-[#C49B63]">Nyaya AI Legal Analysis</h3>
+              <Scale className="size-5 text-[#D7AE56]" />
+              <h3 className="font-serif font-bold text-base text-[#D7AE56]">LexLoom AI Legal Analysis</h3>
             </div>
             <Button
               variant="ghost"
@@ -320,11 +302,11 @@ export default function AskLegalQuestionPage() {
             {citedProvisions.length > 0 && (
               <div>
                 <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2 flex items-center gap-1.5">
-                  <BookOpen className="size-4 text-[#C49B63]" /> Relevant Indian Acts & Sections
+                  <BookOpen className="size-4 text-[#D7AE56]" /> Relevant Indian Acts & Sections
                 </h4>
                 <div className="flex flex-wrap gap-2">
                   {citedProvisions.map((prov, i) => (
-                    <Badge key={i} className="bg-[#19201D] text-[#C49B63] font-mono px-3 py-1 text-xs">
+                    <Badge key={i} className="bg-[#10233B] text-[#D7AE56] font-mono px-3 py-1 text-xs">
                       {prov}
                     </Badge>
                   ))}
@@ -335,10 +317,10 @@ export default function AskLegalQuestionPage() {
             {sources.length > 0 && (
               <div>
                 <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2 flex items-center gap-1.5">
-                  <FileText className="size-4 text-[#C49B63]" /> Retrieved Source Context
+                  <FileText className="size-4 text-[#D7AE56]" /> Retrieved Source Context
                 </h4>
                 <div className="space-y-2">
-                  {sources.slice(0, 5).map((source) => (
+                  {sources.slice(0, 5).map((source: api.LegalSearchResponse["sources"][number]) => (
                     <div key={source.chunk_id} className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
                       <div className="font-semibold text-slate-900">
                         {source.act_name || source.title} {source.section_number ? `Section ${source.section_number}` : ""}
@@ -350,27 +332,30 @@ export default function AskLegalQuestionPage() {
               </div>
             )}
 
-            {recommendedAction && (
+            {legalDisclaimer && (
               <div>
                 <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2 flex items-center gap-1.5">
-                  <ShieldCheck className="size-4 text-emerald-600" /> Recommended Action Step
+                  <ShieldCheck className="size-4 text-amber-600" /> Important limitation
                 </h4>
-                <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-950 text-sm font-medium">
-                  {recommendedAction}
+                <div className="rounded-md border border-amber-200 bg-amber-50 p-4 text-sm leading-relaxed text-amber-950">
+                  {legalDisclaimer}
                 </div>
               </div>
             )}
 
-            <div className="pt-4 border-t border-[#EAE5D9] flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="pt-4 border-t border-[#DEE3EA] flex flex-col sm:flex-row items-center justify-between gap-4">
               <span className="text-xs text-slate-400">
-                Nyaya Saathi provides informational guidance. Consult a registered advocate for formal litigation.
+                LexLoom provides informational guidance. Consult a registered advocate for formal litigation.
               </span>
               <div className="flex items-center gap-3">
-                <Link href="/cases/new">
-                  <Button className="bg-[#C49B63] hover:bg-[#b08752] text-[#19201D] font-bold text-xs">
-                    Start Case Workspace
+                <div className="flex flex-col items-end gap-2">
+                  {researchSucceeded && <>
+                  <Button onClick={handleSaveAsCase} disabled={saveState === "saving"} className="text-xs">
+                    {saveState === "saving" ? <><Loader2 className="mr-2 size-4 animate-spin motion-reduce:animate-none" />Saving as case…</> : "Save question as a case"}
                   </Button>
-                </Link>
+                  {saveError && <p role="alert" className="max-w-xs text-right text-xs text-destructive">{saveError}</p>}
+                  </>}
+                </div>
               </div>
             </div>
           </CardContent>

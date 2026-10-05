@@ -47,7 +47,7 @@ from app.ai.config import (
     PROMPT_VERSIONS,
 )
 
-logger = logging.getLogger("nyaya_saathi.ai.llm")
+logger = logging.getLogger("lexloom.ai.llm")
 
 
 # ---------------------------------------------------------------------------
@@ -168,7 +168,7 @@ _cost_tracker = _DailyCostTracker()
 
 class LLMClient:
     """
-    Abstracted LLM client for Nyaya Saathi.
+    Abstracted LLM client for LexLoom.
 
     Usage::
 

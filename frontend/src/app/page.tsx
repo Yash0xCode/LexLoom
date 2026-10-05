@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Scale, Compass, FileSearch, ClipboardList, Zap } from "lucide-react";
+import { ArrowRight, Compass, FileSearch, ClipboardList, Zap } from "lucide-react";
 import { useState, useEffect } from "react";
 import Image from "next/image";
 import { motion, type Variants } from "framer-motion";
@@ -11,12 +11,12 @@ const features = [
   {
     icon: Compass,
     title: "AI Legal Navigator",
-    description: "Describe your problem in plain language. Our AI identifies the relevant laws and your legal options instantly."
+    description: "Describe your problem in plain language and search available legal sources for relevant provisions and guidance."
   },
   {
     icon: FileSearch,
     title: "Evidence Analyzer",
-    description: "Upload PDFs, screenshots, or documents. OCR extracts dates, names, and amounts automatically."
+    description: "Upload supported PDFs, images, and documents to extract text and review evidence in your case."
   },
   {
     icon: ClipboardList,
@@ -32,7 +32,7 @@ const features = [
 
 const steps = [
   { num: "01", title: "Describe", subtitle: "Tell us your problem in your own words" },
-  { num: "02", title: "Analyze", subtitle: "AI identifies laws & extracts evidence" },
+  { num: "02", title: "Research", subtitle: "Review available legal sources and extracted evidence" },
   { num: "03", title: "Plan", subtitle: "Get a clear step-by-step action plan" },
   { num: "04", title: "Act", subtitle: "Generate documents & take action" },
 ];
@@ -91,10 +91,10 @@ export default function LandingPage() {
   }, [mobileMenuOpen]);
 
   return (
-    <div className="relative min-h-screen bg-[#FCFCFD] text-[#0F172A] selection:bg-slate-900 selection:text-white overflow-x-hidden font-sans">
+    <div className="relative min-h-screen bg-[#F7F8FA] text-[#10233B] selection:bg-slate-900 selection:text-white overflow-x-hidden font-sans">
       
       {/* 1) Fixed Full-Width Header with Glassmorphism */}
-      <header className="fixed top-0 left-0 right-0 w-full z-50 bg-[#FCFCFD]/80 backdrop-blur-md border-b border-slate-200/50 transition-all duration-200">
+      <header className="fixed top-0 left-0 right-0 w-full z-50 bg-[#F7F8FA]/80 backdrop-blur-md border-b border-slate-200/50 transition-all duration-200">
         <div className="mx-auto max-w-7xl px-6 sm:px-8 md:px-12 h-20 flex items-center justify-between">
           
           {/* Left Section: Brand Identity */}
@@ -109,8 +109,8 @@ export default function LandingPage() {
               />
             </div>
             <div className="flex items-center gap-1.5 font-bold tracking-tight text-xl">
-              <span className="text-[#0F172A]">Lex</span>
-              <span className="text-[#C49B63]">Loom</span>
+              <span className="text-[#10233B]">Lex</span>
+              <span className="text-[#D7AE56]">Loom</span>
             </div>
           </Link>
 
@@ -127,7 +127,7 @@ export default function LandingPage() {
                   href={link.href}
                   onMouseEnter={() => setHoveredNavIndex(idx)}
                   className={`relative px-4 py-1.5 rounded-full text-sm font-medium tracking-tight transition-colors duration-200 z-10 select-none ${
-                    isHovered ? "text-[#0F172A] font-semibold" : "text-slate-600 hover:text-[#0F172A]"
+                    isHovered ? "text-[#10233B] font-semibold" : "text-slate-600 hover:text-[#10233B]"
                   }`}
                 >
                   {isHovered && (
@@ -147,7 +147,7 @@ export default function LandingPage() {
           <div className="flex items-center gap-3 sm:gap-4">
             <Link 
               href="/auth/login" 
-              className="bg-[#0F172A] text-white hover:bg-slate-800 text-sm font-medium px-5 py-2.5 rounded-full shadow-xs transition-all hover:-translate-y-0.5"
+              className="bg-[#10233B] text-white hover:bg-slate-800 text-sm font-medium px-5 py-2.5 rounded-full shadow-xs transition-all hover:-translate-y-0.5"
             >
               Sign in
             </Link>
@@ -230,7 +230,7 @@ export default function LandingPage() {
             transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1], delay: 0.18 }}
             className="hero-subhead"
           >
-            Trusted legal guidance for every citizen. Navigate the Indian legal system with confidence.
+            Research available Indian legal sources, organize your case, and review guidance with citations when available.
           </motion.p>
 
           <motion.div
@@ -239,10 +239,10 @@ export default function LandingPage() {
             transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1], delay: 0.28 }}
           >
             <Link href="/auth/register" className="relative z-10">
-              <button className="hero-cta group">
+              <span className="hero-cta group">
                 <span>Explore Your Options</span>
                 <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-1" />
-              </button>
+              </span>
             </Link>
           </motion.div>
         </main>
@@ -274,7 +274,7 @@ export default function LandingPage() {
             variants={headerVariants}
             className="mb-16 max-w-3xl"
           >
-            <h2 className="text-3xl md:text-5xl font-medium tracking-tight text-[#0F172A] mb-4">
+            <h2 className="text-3xl md:text-5xl font-medium tracking-tight text-[#10233B] mb-4">
               Everything You Need
             </h2>
             <p className="text-lg text-slate-600 leading-relaxed">
@@ -296,10 +296,10 @@ export default function LandingPage() {
                 whileHover={{ y: -6, transition: { duration: 0.22, ease: "easeOut" } }}
                 className="bg-white/80 backdrop-blur-md border border-slate-200/60 p-8 rounded-[2rem] hover:bg-white hover:border-slate-300 transition-all duration-300 shadow-[0_4px_25px_rgba(0,0,0,0.03)] hover:shadow-xl hover:shadow-slate-200/50 group cursor-default"
               >
-                <div className="flex size-11 items-center justify-center rounded-full bg-[#0F172A] text-white mb-6 group-hover:scale-110 transition-transform duration-300 shadow-sm">
+                <div className="flex size-11 items-center justify-center rounded-full bg-[#10233B] text-white mb-6 group-hover:scale-110 transition-transform duration-300 shadow-sm">
                   <feature.icon className="size-5" />
                 </div>
-                <h3 className="text-xl font-semibold text-[#0F172A] mb-3 group-hover:text-slate-900 transition-colors">{feature.title}</h3>
+                <h3 className="text-xl font-semibold text-[#10233B] mb-3 group-hover:text-slate-900 transition-colors">{feature.title}</h3>
                 <p className="text-slate-500 text-sm leading-relaxed">
                   {feature.description}
                 </p>
@@ -317,7 +317,7 @@ export default function LandingPage() {
             variants={headerVariants}
             className="mb-16 max-w-3xl"
           >
-            <h2 className="text-3xl md:text-5xl font-medium tracking-tight text-[#0F172A] mb-4">
+            <h2 className="text-3xl md:text-5xl font-medium tracking-tight text-[#10233B] mb-4">
               Process
             </h2>
             <p className="text-lg text-slate-600 leading-relaxed">
@@ -347,7 +347,7 @@ export default function LandingPage() {
                     <div className="hidden md:block h-[1px] flex-1 ml-6 mr-4 bg-slate-200/90" />
                   )}
                 </div>
-                <h3 className="text-lg font-semibold text-[#0F172A] mb-2">{step.title}</h3>
+                <h3 className="text-lg font-semibold text-[#10233B] mb-2">{step.title}</h3>
                 <p className="text-slate-500 text-sm leading-relaxed">{step.subtitle}</p>
               </motion.div>
             ))}
@@ -375,7 +375,7 @@ export default function LandingPage() {
                 <span className="text-2xl font-bold tracking-tight">LexLoom</span>
               </div>
               <p className="text-[#8892B0] text-sm leading-relaxed max-w-xs mt-2">
-                An AI-driven legal rights assistant empowering citizens with clear actionable insights, case workspace management, and grounded citation guidance.
+              A legal research and case management workspace that helps citizens organize evidence, review available sources, and plan next steps.
               </p>
             </div>
 

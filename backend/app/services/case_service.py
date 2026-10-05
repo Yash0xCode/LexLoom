@@ -28,7 +28,7 @@ def _persist_ai_turn(db: Session, case: Case, user_text: str, result: Any) -> No
     session = (
         db.query(AISession)
         .filter(AISession.case_id == str(case.id), AISession.user_id == str(case.user_id))
-        .order_by(AISession.created_at.asc())
+        .order_by(AISession.created_at.desc())
         .first()
     )
     if session is None:
@@ -64,7 +64,7 @@ def _persist_ai_turn(db: Session, case: Case, user_text: str, result: Any) -> No
             verified_citations={"citations": citations, **metadata},
         )
     )
-    db.flush()
+    db.commit()
 
 
 def _get_rag_context(
@@ -269,10 +269,6 @@ def handle_chat(db: Session, case: Case, message: str) -> ChatResponse:
     ]
 
     _persist_ai_turn(db, case, message, result)
-    # Persist assistant turn in the existing case conversation table
-    ai_msg = CaseQuestion(case_id=case.id, question=ai_text, role="assistant")
-    db.add(ai_msg)
-    db.commit()
 
     return ChatResponse(
         response=ai_text,
@@ -311,21 +307,18 @@ def handle_chat_stream(db: Session, case: Case, message: str):
         for citation in result.citations
     ]
 
+    # Persist the complete turn once in the AI session tables before streaming.
+    _persist_ai_turn(db, case, message, result)
+
     # Yield sources first
     yield f"data: {json.dumps({'type': 'sources', 'sources': sources})}\n\n"
 
     # Stream the canonical grounded answer in small chunks for the existing SSE client.
-    full_response = ""
     words = result.answer.split(" ")
     for index, word in enumerate(words):
         chunk = word + (" " if index < len(words) - 1 else "")
-        full_response += chunk
         yield f"data: {json.dumps({'type': 'chunk', 'text': chunk})}\n\n"
 
-    ai_msg = CaseQuestion(case_id=case.id, question=full_response, role="assistant")
-    _persist_ai_turn(db, case, message, result)
-    db.add(ai_msg)
-    db.commit()
 
 
 def generate_action_plan_with_llm(db: Session, case: Case) -> ActionPlan:
@@ -407,18 +400,30 @@ def generate_document_with_llm(db: Session, case: Case, doc_type: str = "complai
     from app.ai.prompts.templates import DOCUMENT_DRAFT_PROMPT
     from app.models.evidence import Evidence
     import asyncio
+    from app.ai.rag.pipeline import run_rag_pipeline
 
     content = ""
     try:
-        rag_context, context_chunks = _get_rag_context(
-            query=case.issue or case.description or "",
-            domain=case.domain,
-            top_k=6,
-            db=db,
+        rag_result = run_rag_pipeline(
+            query=case.issue or case.description or case.summary or "",
             case_id=str(case.id),
             user_id=str(case.user_id),
-            include_evidence=True,
+            include_case_evidence=True,
+            top_k=6,
         )
+        citation_urls = {
+            (citation.act, citation.section_number): citation.source_url
+            for citation in rag_result.citations
+        }
+        rag_context = "\n\n".join(
+            f"[{source.get('act_name') or source.get('title') or 'Legal source'}"
+            f" Section {source.get('section_number') or ''}: {source.get('section_title') or ''}]\n"
+            f"{source.get('snippet') or ''}\nReference: {source.get('source_url') or 'Not available'}"
+            .replace("Not available", citation_urls.get((source.get("act_name", ""), source.get("section_number", ""))) or "Not available")
+            for source in rag_result.retrieval_results
+        )
+        if not rag_context:
+            rag_context = "No retrieved legal passages were available. Do not assert statutory citations without a source."
         
         evidence_items = db.query(Evidence).filter(Evidence.case_id == case.id).all()
         evidence_summary = "\n".join(
@@ -446,6 +451,23 @@ def generate_document_with_llm(db: Session, case: Case, doc_type: str = "complai
                 case_id=str(case.id)
             )
         )
+        # Run the existing deterministic validator against the same retrieved
+        # sources used for this draft. The document model has no validation
+        # column, so make unresolved grounding visible in the saved draft.
+        from app.ai.rag.citation_validator import validate_legal_answer
+        validation_sources = [
+            {**source, "chunk_text": source.get("snippet", "")}
+            for source in rag_result.retrieval_results
+        ]
+        draft_validation = validate_legal_answer(
+            content, rag_result.citations, validation_sources
+        )
+        if not draft_validation.supported:
+            content += (
+                "\n\nDRAFT REVIEW NOTE: The generated draft contains legal claims or citations "
+                "that could not be fully validated against the retrieved sources. "
+                "Check each reference against the cited law before use."
+            )
     except Exception as e:
         logger.warning("LLM document generation failed: %s", e)
         content = _fallback_document(case, doc_type)
@@ -473,7 +495,7 @@ SUBJECT: {analysis.legal_notice.subject}
 {analysis.legal_notice.notice_text}
 
 ---
-DISCLAIMER: This is an AI-generated draft prepared by Nyaya Saathi.
+DISCLAIMER: This is an AI-generated draft prepared by LexLoom.
 It is for informational purposes and should be reviewed before formal submission.
 """
 
@@ -502,7 +524,7 @@ Sincerely,
 [Your Contact Information]
 
 ---
-DISCLAIMER: This is an AI-generated draft prepared by Nyaya Saathi.
+DISCLAIMER: This is an AI-generated draft prepared by LexLoom.
 """
 
 

@@ -1,1 +1,1 @@
-"""Backend test suite for Nyaya Saathi."""
+"""Backend test suite for LexLoom."""

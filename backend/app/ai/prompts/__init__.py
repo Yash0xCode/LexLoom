@@ -1,5 +1,5 @@
 """
-Prompt Templates package for Nyaya Saathi.
+Prompt Templates package for LexLoom.
 """
 
 from app.ai.prompts.action_plan import format_action_plan_prompt

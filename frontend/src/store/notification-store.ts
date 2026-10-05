@@ -11,6 +11,7 @@ interface NotificationState {
   notifications: Notification[];
   unreadCount: number;
   isLoading: boolean;
+  error: string | null;
 
   fetchNotifications: () => Promise<void>;
   fetchUnreadCount: () => Promise<void>;
@@ -22,15 +23,16 @@ export const useNotificationStore = create<NotificationState>()((set) => ({
   notifications: [],
   unreadCount: 0,
   isLoading: false,
+  error: null,
 
   fetchNotifications: async () => {
-    set({ isLoading: true });
+    set({ isLoading: true, error: null });
     try {
       const items = await fetchNotifications();
       const unread = items.filter((n) => !n.is_read).length;
       set({ notifications: items, unreadCount: unread, isLoading: false });
-    } catch {
-      set({ isLoading: false });
+    } catch (error) {
+      set({ isLoading: false, error: error instanceof Error ? error.message : "Could not load notifications." });
     }
   },
 
@@ -38,8 +40,8 @@ export const useNotificationStore = create<NotificationState>()((set) => ({
     try {
       const res = await fetchUnreadCount();
       set({ unreadCount: res.count });
-    } catch {
-      // silent
+    } catch (error) {
+      set({ error: error instanceof Error ? error.message : "Could not update notifications." });
     }
   },
 
@@ -52,8 +54,8 @@ export const useNotificationStore = create<NotificationState>()((set) => ({
         ),
         unreadCount: Math.max(0, state.unreadCount - 1),
       }));
-    } catch {
-      // silent
+    } catch (error) {
+      set({ error: error instanceof Error ? error.message : "Could not mark notification as read." });
     }
   },
 
@@ -64,8 +66,8 @@ export const useNotificationStore = create<NotificationState>()((set) => ({
         notifications: state.notifications.map((n) => ({ ...n, is_read: true })),
         unreadCount: 0,
       }));
-    } catch {
-      // silent
+    } catch (error) {
+      set({ error: error instanceof Error ? error.message : "Could not mark notifications as read." });
     }
   },
 }));

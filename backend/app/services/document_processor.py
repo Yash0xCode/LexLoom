@@ -7,6 +7,7 @@ import os
 import re
 import hashlib
 import logging
+import shutil
 from typing import List, Dict, Any, Tuple
 from pathlib import Path
 
@@ -14,8 +15,20 @@ import fitz  # PyMuPDF
 from PIL import Image
 
 try:
+    from docx2python import docx2python
+except ImportError:
+    docx2python = None
+
+try:
     import pytesseract
     HAS_TESSERACT = True
+    tesseract_command = os.getenv("TESSERACT_CMD") or shutil.which("tesseract")
+    if not tesseract_command:
+        standard_tesseract_path = Path(r"C:\Program Files\Tesseract-OCR\tesseract.exe")
+        if standard_tesseract_path.is_file():
+            tesseract_command = str(standard_tesseract_path)
+    if tesseract_command:
+        pytesseract.pytesseract.tesseract_cmd = tesseract_command
 except ImportError:
     HAS_TESSERACT = False
 
@@ -111,7 +124,7 @@ def extract_text_from_pdf(file_path: str) -> Tuple[str, int, List[Dict[str, Any]
 def extract_text_from_image(file_path: str) -> Tuple[str, int, List[Dict[str, Any]]]:
     """Extract text from an image file using Tesseract OCR."""
     if not HAS_TESSERACT:
-        return "OCR engine unavailable. Install Tesseract OCR to process scanned images.", 1, []
+        raise RuntimeError("OCR engine unavailable. Install Tesseract OCR to process scanned images.")
 
     try:
         img = Image.open(file_path)
@@ -120,7 +133,40 @@ def extract_text_from_image(file_path: str) -> Tuple[str, int, List[Dict[str, An
         return clean_text, 1, [{"page": 1, "text": clean_text}]
     except Exception as e:
         logger.error("Failed to run OCR on image %s: %s", file_path, e)
-        return f"OCR processing failed: {str(e)}", 1, []
+        raise RuntimeError(f"OCR processing failed: {e}") from e
+
+
+def extract_text_from_docx(file_path: str) -> Tuple[str, int, List[Dict[str, Any]]]:
+    """Extract body paragraphs and table text from a DOCX as one logical page.
+
+    Adapted from NyaySaathi's ``Backend/app/services/doc_ingestion.py``
+    ``_read_docx`` (``NyaySaathi-main.zip``). That implementation uses
+    ``docx2python`` to walk the document body; flattening its nested body
+    structure supports the current docx2python 3.x output while retaining
+    table-cell text. LexLoom's existing cleaner and chunker remain in use.
+    """
+    if docx2python is None:
+        raise RuntimeError("DOCX extraction requires the docx2python package")
+
+    try:
+        with docx2python(file_path) as document:
+            raw_parts: List[str] = []
+
+            def collect_text(node: Any) -> None:
+                if isinstance(node, str):
+                    if node.strip():
+                        raw_parts.append(node)
+                elif isinstance(node, (list, tuple)):
+                    for child in node:
+                        collect_text(child)
+
+            collect_text(document.body)
+        text = clean_extracted_text("\n".join(raw_parts))
+        page_chunks = [{"page": 1, "text": text}] if text else []
+        return text, 1, page_chunks
+    except Exception as exc:
+        logger.exception("DOCX extraction failed for %s", os.path.basename(file_path))
+        raise RuntimeError("Failed to extract text from DOCX file") from exc
 
 
 def chunk_extracted_text(
@@ -180,6 +226,8 @@ def process_document_pipeline(file_path: str, mime_type: str) -> Tuple[str, str,
         text, page_count, page_chunks = extract_text_from_pdf(file_path)
     elif ext in [".png", ".jpg", ".jpeg"]:
         text, page_count, page_chunks = extract_text_from_image(file_path)
+    elif ext == ".docx":
+        text, page_count, page_chunks = extract_text_from_docx(file_path)
     elif ext == ".txt":
         with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
             raw = f.read()

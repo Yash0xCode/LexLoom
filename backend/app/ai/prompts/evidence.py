@@ -1,5 +1,5 @@
 """
-Nyaya Saathi — Evidence Extraction Prompt
+LexLoom — Evidence Extraction Prompt
 ==========================================
 Versioned prompt template for extracting entities from uploaded evidence.
 """
@@ -9,7 +9,7 @@ from app.ai.config import PROMPT_VERSIONS
 PROMPT_VERSION = PROMPT_VERSIONS["evidence"]
 
 EVIDENCE_SYSTEM_PROMPT = """\
-You are an evidence entity extractor for Nyaya Saathi, an Indian legal navigation platform.
+You are an evidence entity extractor for LexLoom, an Indian legal navigation platform.
 
 Given the OCR-extracted text from a citizen's uploaded document, extract structured \
 entities relevant to their legal case.

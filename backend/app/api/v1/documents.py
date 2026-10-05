@@ -56,7 +56,7 @@ def get_document(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    """Fetch the latest generated document for a case. Auto-generates if none exists."""
+    """Fetch the latest generated document for a case without creating one."""
     case = db.query(Case).filter(Case.id == case_id, Case.user_id == user.id).first()
     if not case:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Case not found")
@@ -64,7 +64,7 @@ def get_document(
     doc = db.query(Document).filter(Document.case_id == case_id).order_by(Document.generated_at.desc()).first()
 
     if not doc:
-        doc = generate_document_with_llm(db, case, "complaint")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No generated document found")
 
     return doc
 

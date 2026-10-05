@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { UserOut } from "@/lib/types";
+import { ApiError } from "@/lib/api";
 import { loginUser, registerUser, fetchProfile, updateProfile } from "@/lib/api";
 
 interface AuthState {
@@ -10,6 +11,7 @@ interface AuthState {
   isLoading: boolean;
   error: string | null;
   isHydrated: boolean;
+  sessionValidated: boolean;
 
   login: (email: string, password: string) => Promise<void>;
   register: (
@@ -34,6 +36,7 @@ export const useAuthStore = create<AuthState>()(
       isLoading: false,
       error: null,
       isHydrated: false,
+      sessionValidated: false,
 
       login: async (email, password) => {
         set({ isLoading: true, error: null });
@@ -44,6 +47,7 @@ export const useAuthStore = create<AuthState>()(
             user: res.user,
             token: res.access_token,
             isAuthenticated: true,
+            sessionValidated: true,
             isLoading: false,
           });
         } catch (err) {
@@ -64,6 +68,7 @@ export const useAuthStore = create<AuthState>()(
             user: res.user,
             token: res.access_token,
             isAuthenticated: true,
+            sessionValidated: true,
             isLoading: false,
           });
         } catch (err) {
@@ -80,12 +85,14 @@ export const useAuthStore = create<AuthState>()(
         set({ isLoading: true, error: null });
         try {
           const user = await fetchProfile();
-          set({ user, isLoading: false });
+          set({ user, isLoading: false, sessionValidated: true });
         } catch (err) {
-          set({
-            isLoading: false,
-            error: err instanceof Error ? err.message : "Failed to fetch profile",
-          });
+          if (err instanceof ApiError && err.status === 401) {
+            localStorage.removeItem("token");
+            set({ user: null, token: null, isAuthenticated: false, isLoading: false, sessionValidated: true, error: "Your session has expired. Please sign in again." });
+          } else {
+            set({ isLoading: false, sessionValidated: true, error: err instanceof Error ? err.message : "Failed to fetch profile" });
+          }
         }
       },
 
@@ -109,6 +116,7 @@ export const useAuthStore = create<AuthState>()(
           user: null,
           token: null,
           isAuthenticated: false,
+          sessionValidated: true,
           error: null,
         });
       },

@@ -1,5 +1,5 @@
 """
-AI package for Nyaya Saathi.
+AI package for LexLoom.
 
 Provides:
   - High-accuracy legal classifier (`classifier.py`)

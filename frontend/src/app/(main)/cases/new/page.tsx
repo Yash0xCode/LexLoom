@@ -18,6 +18,8 @@ import * as api from "@/lib/api";
 
 export default function NewCasePage() {
   const [step, setStep] = useState(1);
+  const [uploadNotice, setUploadNotice] = useState<string | null>(null);
+  const [createdCaseId, setCreatedCaseId] = useState<string | null>(null);
   const [formData, setFormData] = useState({
     issue: "",
     date: "",
@@ -64,21 +66,27 @@ export default function NewCasePage() {
 
     try {
       const newCase = await createCase(fullDescription, selectedLocation);
+      setCreatedCaseId(newCase.id);
 
       // Upload any evidence files
       if (formData.evidence.length > 0) {
+        const failedFiles: string[] = [];
         for (const file of formData.evidence) {
           try {
             await api.uploadEvidence(newCase.id, file);
-          } catch (uploadErr) {
-            console.error("Evidence upload error during creation:", uploadErr);
+          } catch {
+            failedFiles.push(file.name);
           }
+        }
+        if (failedFiles.length) {
+          setUploadNotice(`Your case was created, but these uploads failed: ${failedFiles.join(", ")}. Open the case and retry them from Evidence.`);
+          return;
         }
       }
 
       router.push(`/cases/${newCase.id}`);
-    } catch (err) {
-      console.error("Case creation error:", err);
+    } catch {
+      // The case store exposes the creation error in this form.
     }
   };
 
@@ -146,6 +154,7 @@ export default function NewCasePage() {
       </div>
 
       <form onSubmit={step === 4 ? handleSubmit : (e) => { e.preventDefault(); handleNext(); }} className="space-y-8">
+        {uploadNotice && <div role="alert" className="rounded-md border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">{uploadNotice}<div className="mt-3"><Button type="button" variant="outline" onClick={() => createdCaseId && router.push(`/cases/${createdCaseId}`)}>Open created case</Button></div></div>}
         {error && (
           <div className="rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
             {error}
@@ -260,7 +269,7 @@ export default function NewCasePage() {
                     id="evidence-file-input"
                     className="hidden"
                     multiple
-                    accept=".pdf,.jpg,.jpeg,.png,.webp"
+                    accept=".pdf,.docx,.txt,.jpg,.jpeg,.png"
                     onChange={(e) => {
                       if (e.target.files && e.target.files.length > 0) {
                         setFormData({
@@ -273,7 +282,7 @@ export default function NewCasePage() {
                   />
                   <Upload className="size-8 text-muted-foreground mb-3" />
                   <h3 className="text-sm font-semibold text-foreground">Upload Evidence Documents</h3>
-                  <p className="mt-1 text-xs text-muted-foreground">PDF, JPG, PNG, WebP up to 10MB each</p>
+                  <p className="mt-1 text-xs text-muted-foreground">PDF, DOCX, TXT, JPG or PNG up to 25MB each</p>
                   <Button
                     type="button"
                     variant="outline"
@@ -337,10 +346,6 @@ export default function NewCasePage() {
                             : `${formData.evidence.length} ${formData.evidence.length === 1 ? "file" : "files"}`}
                         </dd>
                       </div>
-                      <div>
-                        <dt className="text-sm font-medium text-muted-foreground">Urgency</dt>
-                        <dd className="mt-1 text-sm font-medium text-amber-600">High</dd>
-                      </div>
                     </dl>
                   </CardContent>
                 </Card>
@@ -368,7 +373,7 @@ export default function NewCasePage() {
               type="button"
               onClick={handleNext}
               disabled={!isStepValid()}
-              className="bg-blue-600 hover:bg-blue-700 text-white"
+              className="bg-[#10233B] hover:bg-[#1B3655] text-white"
             >
               Continue <ArrowRight className="ml-2 size-4" />
             </Button>
@@ -376,7 +381,7 @@ export default function NewCasePage() {
             <Button
               type="submit"
               disabled={isLoading}
-              className="bg-blue-600 hover:bg-blue-700 text-white px-8"
+              className="bg-[#10233B] hover:bg-[#1B3655] text-white px-8"
             >
               {isLoading ? (
                 <>

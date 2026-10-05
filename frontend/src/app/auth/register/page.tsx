@@ -63,7 +63,7 @@ export default function RegisterPage() {
         </Link>
         <h1 className="text-2xl font-bold tracking-tight">Create an account</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Join Nyaya Saathi to start managing your legal issues
+          Join LexLoom to start managing your legal issues
         </p>
       </div>
 

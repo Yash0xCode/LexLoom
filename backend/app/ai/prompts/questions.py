@@ -1,5 +1,5 @@
 """
-Nyaya Saathi — Follow-Up Questions Prompt
+LexLoom — Follow-Up Questions Prompt
 ==========================================
 Versioned prompt template for generating adaptive follow-up questions.
 """
@@ -9,7 +9,7 @@ from app.ai.config import PROMPT_VERSIONS, MAX_FOLLOW_UP_QUESTIONS
 PROMPT_VERSION = PROMPT_VERSIONS["questions"]
 
 QUESTIONS_SYSTEM_PROMPT = """\
-You are a follow-up question generator for Nyaya Saathi, an Indian legal navigation platform.
+You are a follow-up question generator for LexLoom, an Indian legal navigation platform.
 
 Given a citizen's problem description and the initial classification, generate targeted \
 follow-up questions to gather the minimum information needed for an actionable response.

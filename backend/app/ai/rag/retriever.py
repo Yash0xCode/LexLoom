@@ -1,5 +1,5 @@
 """
-Vector retriever with similarity search & metadata filtering for Nyaya Saathi.
+Vector retriever with similarity search & metadata filtering for LexLoom.
 
 Performs similarity queries against the `legal_sources` table. When pgvector
 is available (PostgreSQL), uses cosine distance. On SQLite, falls back to

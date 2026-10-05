@@ -47,7 +47,7 @@ Extracted text:
 # ---------------------------------------------------------------------------
 # Response Generator (RAG-grounded + Statutory Reasoning)
 # ---------------------------------------------------------------------------
-GENERATOR_PROMPT = """You are Nyaya Saathi, an AI legal navigation assistant for Indian citizens.
+GENERATOR_PROMPT = """You are LexLoom, an AI legal navigation assistant for Indian citizens.
 
 Your role is to help citizens understand their legal situation and provide
 actionable guidance.  You are NOT a lawyer and you do NOT provide legal advice.
@@ -75,7 +75,7 @@ conversation history.
 # ---------------------------------------------------------------------------
 # Action Plan Generator (with Statutory Reasoning)
 # ---------------------------------------------------------------------------
-ACTION_PLAN_PROMPT = """You are Nyaya Saathi, an AI legal navigation assistant.
+ACTION_PLAN_PROMPT = """You are LexLoom, an AI legal navigation assistant.
 
 """ + STATUTORY_REASONING_CHAT + """
 
@@ -104,7 +104,7 @@ to the specific facts above. Do NOT include generic or filler legal references.
 # ---------------------------------------------------------------------------
 # Document Draft Generator (with Statutory Reasoning)
 # ---------------------------------------------------------------------------
-DOCUMENT_DRAFT_PROMPT = """You are Nyaya Saathi, a legal document drafting assistant.
+DOCUMENT_DRAFT_PROMPT = """You are LexLoom, a legal document drafting assistant.
 
 """ + STATUTORY_REASONING_CHAT + """
 

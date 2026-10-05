@@ -20,19 +20,21 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { FadeIn } from "@/components/fade-in";
 import { useCaseStore } from "@/store/case-store";
+import * as api from "@/lib/api";
 
 export default function CasesPage() {
   const [searchQuery, setSearchQuery] = useState("");
-  const { cases, isLoading, fetchCases } = useCaseStore();
+  const [statusFilter, setStatusFilter] = useState("all");
+  const { cases, isLoading, error, fetchCases } = useCaseStore();
 
   useEffect(() => {
     fetchCases();
   }, [fetchCases]);
 
-  const filteredCases = cases.filter(c => 
+  const filteredCases = cases.filter(c => (statusFilter === "all" || c.status.toLowerCase() === statusFilter) && (
     (c.title || c.domain || "").toLowerCase().includes(searchQuery.toLowerCase()) || 
     c.id.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  ));
 
   const getStatusBadge = (status: string) => {
     switch (status.toLowerCase()) {
@@ -58,7 +60,7 @@ export default function CasesPage() {
       <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between border-b border-slate-200 dark:border-slate-800 pb-6">
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100 font-display flex items-center gap-3">
-            <FolderOpen className="size-8 text-blue-600" />
+            <FolderOpen className="size-8 text-[#163251]" />
             Cases Directory
           </h1>
           <p className="text-slate-600 dark:text-slate-400 mt-2 text-lg">
@@ -66,13 +68,14 @@ export default function CasesPage() {
           </p>
         </div>
         <Link href="/cases/new">
-          <Button className="bg-blue-600 hover:bg-blue-700 text-white shadow-sm gap-2 hover:-translate-y-1 transition-transform">
+          <Button className="bg-[#10233B] hover:bg-[#1B3655] text-white shadow-sm gap-2 hover:-translate-y-0.5 transition-transform">
             <Plus className="size-4" />
             Start a New Case
           </Button>
         </Link>
       </div>
 
+      {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">Could not load cases: {error}</p>}
       {isLoading ? (
         <div className="flex h-64 items-center justify-center">
           <Loader2 className="size-8 animate-spin text-slate-400" />
@@ -85,10 +88,10 @@ export default function CasesPage() {
           </div>
           <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 mb-2">No active cases found</h2>
           <p className="text-slate-600 dark:text-slate-400 max-w-md mb-8">
-            You haven't started any legal analyses yet. When you describe a problem, your case details and action plans will appear here.
+            You haven&apos;t started any legal analyses yet. When you describe a problem, your case details and action plans will appear here.
           </p>
           <Link href="/cases/new">
-            <Button className="bg-blue-600 hover:bg-blue-700 text-white shadow-sm gap-2">
+            <Button className="bg-[#10233B] hover:bg-[#1B3655] text-white shadow-sm gap-2">
               <Plus className="size-4" />
               Analyze Your First Case
             </Button>
@@ -107,17 +110,21 @@ export default function CasesPage() {
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
             </div>
-            <Button variant="outline" className="w-full md:w-auto gap-2 bg-white dark:bg-slate-800">
-              <Filter className="size-4" />
-              Filter by Status
-            </Button>
+            <label className="flex w-full items-center gap-2 md:w-auto">
+              <Filter className="size-4 text-slate-500" />
+              <select aria-label="Filter cases by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm md:w-auto">
+                <option value="all">All statuses</option>
+                {[...new Set(cases.map((item) => item.status.toLowerCase()))].map((status) => <option key={status} value={status}>{status.replace(/_/g, " ")}</option>)}
+              </select>
+            </label>
           </div>
 
           {/* Grid */}
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {filteredCases.map((c) => (
-              <Link key={c.id} href={`/cases/${c.id}`} className="block h-full">
-                <Card className="group h-full flex flex-col border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md hover:border-blue-200 dark:hover:border-blue-900 transition-all cursor-pointer bg-white dark:bg-slate-900/50">
+              <div key={c.id} className="flex flex-col gap-2">
+              <Link href={`/cases/${c.id}`} className="block h-full">
+                <Card className="group h-full flex flex-col border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md hover:border-[#D7AE56]/40 dark:hover:border-blue-900 transition-all cursor-pointer bg-white dark:bg-slate-900/50">
                   <CardContent className="p-6 flex flex-col h-full">
                     <div className="flex justify-between items-start mb-4">
                       <span className="text-xs font-bold tracking-wider text-slate-400 dark:text-slate-500 uppercase">
@@ -126,7 +133,7 @@ export default function CasesPage() {
                       {getStatusBadge(c.status)}
                     </div>
                     
-                    <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100 mb-2 group-hover:text-blue-600 transition-colors">
+                    <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100 mb-2 group-hover:text-[#163251] transition-colors">
                       {c.domain || "Unclassified Legal Matter"}
                     </h3>
                     
@@ -140,12 +147,25 @@ export default function CasesPage() {
                         {format(new Date(c.created_at), 'MMM d, yyyy')}
                       </div>
                       <div className="size-8 rounded-full bg-slate-50 dark:bg-slate-800 flex items-center justify-center group-hover:bg-blue-50 dark:group-hover:bg-blue-900/30 transition-colors">
-                        <ArrowRight className="size-4 text-slate-400 group-hover:text-blue-600 transition-colors" />
+                        <ArrowRight className="size-4 text-slate-400 group-hover:text-[#163251] transition-colors" />
                       </div>
                     </div>
                   </CardContent>
                 </Card>
               </Link>
+              <Button variant="ghost" size="sm" className="self-end text-xs text-slate-500" onClick={async (event) => {
+                event.preventDefault();
+                if (!window.confirm("Archive this case? It will be hidden from the active cases list.")) return;
+                try { await api.archiveCase(c.id); await fetchCases(); }
+                catch (error) { window.alert(error instanceof Error ? error.message : "Could not archive this case."); }
+              }}>Archive case</Button>
+              <Button variant="ghost" size="sm" className="self-end text-xs text-slate-500" onClick={async () => {
+                const title = window.prompt("Update case title", c.title || c.domain || "");
+                if (title === null || !title.trim()) return;
+                try { await api.updateCase(c.id, { title: title.trim() }); await fetchCases(); }
+                catch (error) { window.alert(error instanceof Error ? error.message : "Could not update this case."); }
+              }}>Edit title</Button>
+              </div>
             ))}
           </div>
           

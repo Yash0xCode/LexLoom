@@ -26,6 +26,7 @@ class EvidenceResponse(BaseModel):
     page_count: int | None = 1
     checksum: str | None = None
     chunks_json: list | None = None
+    metadata_json: dict | None = None
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)

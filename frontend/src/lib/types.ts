@@ -77,6 +77,14 @@ export interface Case {
   updated_at?: string;
 }
 
+export interface DashboardSummary {
+  total_cases: number;
+  status_counts: Record<string, number>;
+  evidence_uploaded: number;
+  documents_generated: number;
+  recent_cases: Case[];
+}
+
 // ── Evidence & Documents ────────────────────────────────────────────────────
 
 export interface ExtractedEntities {
@@ -88,9 +96,16 @@ export interface ExtractedEntities {
 export interface EvidenceResponse {
   id?: string;
   evidence_id?: string;
+  case_id?: string;
   file_name: string;
   mime_type: string;
+  file_size?: number;
+  processing_status?: "UPLOADED" | "PROCESSING" | "PROCESSED" | "FAILED" | string;
   extracted_text?: string;
+  page_count?: number | null;
+  checksum?: string | null;
+  chunks_json?: Array<Record<string, unknown>> | null;
+  metadata_json?: Record<string, unknown> | null;
   extracted_entities?: ExtractedEntities;
   created_at?: string;
 }
@@ -140,6 +155,7 @@ export interface Citation {
   text?: string;
   is_verified?: boolean;
   gazette_url?: string;
+  source_url?: string;
 }
 
 export interface ChatMessage {

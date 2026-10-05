@@ -3,9 +3,8 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { 
-  User as UserIcon, Loader2, Save, CheckCircle2, Shield, Trash2, Key, MapPin, 
-  FileText, LogOut, Award, Activity, Scale, FolderOpen, Globe, Calendar, Lock,
-  AlertCircle, Home, Building2
+  User as UserIcon, Loader2, Save, CheckCircle2, Shield, Key, MapPin,
+  FileText, LogOut, Activity, Scale, FolderOpen, Home, Building2
 } from "lucide-react";
 
 import { useAuth } from "@/hooks/use-auth";
@@ -25,74 +24,51 @@ import type { ProfileStats } from "@/lib/types";
 export default function ProfilePage() {
   const router = useRouter();
   const { user: authUser } = useAuth();
-  const { user: storeUser, updateProfile, fetchProfile, logout } = useAuthStore();
+  const { user: storeUser, updateProfile, logout } = useAuthStore();
 
-  // Combine state user with fallbacks so profile page ALWAYS renders completely
+  // Keep the page usable while profile state is loading, without presenting a demo identity.
   const activeUser = storeUser || authUser || {
-    id: "usr_default",
-    email: "citizen@nyayasaathi.in",
-    username: "legal_citizen",
-    full_name: "Nyaya Saathi Citizen",
+    id: "",
+    email: "",
+    username: "",
+    full_name: "",
   };
 
   const [formData, setFormData] = useState({
     username: activeUser.username || "",
     full_name: activeUser.full_name || "",
-    state: (activeUser as any).state || "",
-    city: (activeUser as any).city || "",
-    address: (activeUser as any).address || "",
+    state: activeUser.state || "",
+    city: activeUser.city || "",
+    address: activeUser.address || "",
     language: "English (en)",
-  });
-
-  const [passwordData, setPasswordData] = useState({
-    currentPassword: "",
-    newPassword: "",
-    confirmPassword: "",
   });
 
   const [isUpdating, setIsUpdating] = useState(false);
   const [updateSuccess, setUpdateSuccess] = useState(false);
-  const [passwordSuccess, setPasswordSuccess] = useState(false);
-  const [passwordError, setPasswordError] = useState("");
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const [statsError, setStatsError] = useState<string | null>(null);
 
   // Profile stats from API
   const [stats, setStats] = useState<ProfileStats>({
     active_cases: 0,
     generated_notices: 0,
     evidence_files: 0,
-    privacy_standard: "AES-256",
+    privacy_standard: "Not specified",
   });
   const [statsLoading, setStatsLoading] = useState(true);
 
-  useEffect(() => {
-    fetchProfile().catch(() => {});
-  }, [fetchProfile]);
-
   // Fetch real profile stats
   useEffect(() => {
-    setStatsLoading(true);
     api.fetchProfileStats()
       .then((data) => setStats(data))
-      .catch(() => {})
+      .catch((error) => setStatsError(error instanceof Error ? error.message : "Could not load account statistics."))
       .finally(() => setStatsLoading(false));
   }, []);
-
-  useEffect(() => {
-    if (activeUser) {
-      setFormData({
-        username: activeUser.username || "",
-        full_name: activeUser.full_name || "",
-        state: (activeUser as any).state || "",
-        city: (activeUser as any).city || "",
-        address: (activeUser as any).address || "",
-        language: "English (en)",
-      });
-    }
-  }, [activeUser.username, activeUser.full_name, (activeUser as any).state, (activeUser as any).city, (activeUser as any).address]);
 
   const handleUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
     setUpdateSuccess(false);
+    setProfileError(null);
     setIsUpdating(true);
 
     try {
@@ -106,31 +82,10 @@ export default function ProfilePage() {
       setUpdateSuccess(true);
       setTimeout(() => setUpdateSuccess(false), 3000);
     } catch (err) {
-      console.error("Failed to update profile:", err);
+      setProfileError(err instanceof Error ? err.message : "Could not update profile.");
     } finally {
       setIsUpdating(false);
     }
-  };
-
-  const handlePasswordChange = (e: React.FormEvent) => {
-    e.preventDefault();
-    setPasswordError("");
-    setPasswordSuccess(false);
-
-    if (passwordData.newPassword !== passwordData.confirmPassword) {
-      setPasswordError("New password and confirm password do not match.");
-      return;
-    }
-
-    if (passwordData.newPassword.length < 6) {
-      setPasswordError("Password must be at least 6 characters long.");
-      return;
-    }
-
-    // Simulate password update
-    setPasswordSuccess(true);
-    setPasswordData({ currentPassword: "", newPassword: "", confirmPassword: "" });
-    setTimeout(() => setPasswordSuccess(false), 4000);
   };
 
   const handleLogout = () => {
@@ -138,17 +93,17 @@ export default function ProfilePage() {
     router.push("/auth/login");
   };
 
-  const initials = (activeUser.username || activeUser.full_name || "NS")
+  const initials = (activeUser.username || activeUser.full_name || "LL")
     .slice(0, 2)
     .toUpperCase();
 
   const displayUsername = activeUser.username 
     ? (activeUser.username.startsWith("@") ? activeUser.username : `@${activeUser.username}`)
-    : "@citizen_user";
+    : "Not available";
 
   // Resolve state label for display
   const displayState = (() => {
-    const val = (activeUser as any).state;
+    const val = activeUser.state;
     if (!val) return "Not specified";
     const found = [...INDIAN_STATES, ...UNION_TERRITORIES].find((s) => s.value === val);
     return found ? found.label : val;
@@ -157,14 +112,14 @@ export default function ProfilePage() {
   return (
     <div className="space-y-8 max-w-5xl mx-auto pb-12">
       {/* Top Banner */}
-      <div className="rounded-2xl bg-gradient-to-r from-[#19201D] via-[#28352F] to-[#19201D] text-white p-8 shadow-xl border border-slate-800 relative overflow-hidden">
+      <div className="rounded-2xl bg-gradient-to-r from-[#10233B] via-[#1B3655] to-[#10233B] text-white p-8 shadow-xl border border-slate-800 relative overflow-hidden">
         <div className="absolute right-0 top-0 opacity-10 pointer-events-none translate-x-8 -translate-y-8">
-          <Scale className="size-64 text-[#C49B63]" />
+          <Scale className="size-64 text-[#D7AE56]" />
         </div>
 
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-6 relative z-10">
-          <Avatar className="size-24 border-4 border-[#C49B63] bg-[#19201D] shadow-2xl">
-            <AvatarFallback className="bg-[#C49B63] text-[#19201D] text-2xl font-bold">
+          <Avatar className="size-24 border-4 border-[#D7AE56] bg-[#10233B] shadow-2xl">
+            <AvatarFallback className="bg-[#D7AE56] text-[#10233B] text-2xl font-bold">
               {initials}
             </AvatarFallback>
           </Avatar>
@@ -172,26 +127,26 @@ export default function ProfilePage() {
           <div className="flex-1 min-w-0">
             <div className="flex flex-wrap items-center gap-3">
               <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
-                {activeUser.full_name || "Nyaya Saathi Citizen"}
+                {activeUser.full_name || "Profile unavailable"}
               </h1>
-              <Badge className="bg-[#C49B63] text-[#19201D] hover:bg-[#b08752] font-bold text-xs px-2.5 py-0.5 uppercase tracking-wider">
-                Verified Account
+              <Badge className="bg-[#D7AE56] text-[#10233B] hover:bg-[#B88F3F] font-bold text-xs px-2.5 py-0.5 uppercase tracking-wider">
+                {activeUser.id ? "Account" : "Profile unavailable"}
               </Badge>
             </div>
 
-            <p className="text-base font-semibold text-[#C49B63] font-mono mt-1">
+            <p className="text-base font-semibold text-[#D7AE56] font-mono mt-1">
               {displayUsername}
             </p>
 
             <div className="flex flex-wrap items-center gap-4 mt-3 text-xs text-slate-300">
               <span className="flex items-center gap-1.5">
-                <UserIcon className="size-3.5 text-[#C49B63]" /> {activeUser.email}
+                <UserIcon className="size-3.5 text-[#D7AE56]" /> {activeUser.email}
               </span>
               <span className="flex items-center gap-1.5">
-                <MapPin className="size-3.5 text-[#C49B63]" /> {displayState}
+                <MapPin className="size-3.5 text-[#D7AE56]" /> {displayState}
               </span>
               <span className="flex items-center gap-1.5">
-                <Shield className="size-3.5 text-emerald-400" /> {stats.privacy_standard} Protected
+                <Shield className="size-3.5 text-emerald-400" /> {stats.privacy_standard || "Storage information unavailable"}
               </span>
             </div>
           </div>
@@ -216,20 +171,21 @@ export default function ProfilePage() {
 
         {/* 1. OVERVIEW TAB */}
         <TabsContent value="overview" className="space-y-8 mt-0">
+          {statsError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{statsError}</p>}
           {/* Quick Metrics — Synced from API */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <Card className="shadow-sm border-slate-200 dark:border-slate-800">
               <CardContent className="p-5 flex items-center justify-between">
                 <div>
                   <p className="text-xs font-medium text-slate-500">Active Cases</p>
                   <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1">
-                    {statsLoading ? "—" : stats.active_cases}
+                    {statsLoading || statsError ? "—" : stats.active_cases}
                   </p>
                   <p className="text-[11px] text-emerald-600 font-medium mt-0.5">
-                    {stats.active_cases === 1 ? "Active analysis" : "Active analyses"}
+                    {stats.active_cases === 1 ? "Active case" : "Active cases"}
                   </p>
                 </div>
-                <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 text-[#C49B63]">
+                <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 text-[#D7AE56]">
                   <FolderOpen className="size-6" />
                 </div>
               </CardContent>
@@ -240,7 +196,7 @@ export default function ProfilePage() {
                 <div>
                   <p className="text-xs font-medium text-slate-500">Generated Notices</p>
                   <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1">
-                    {statsLoading ? "—" : `${stats.generated_notices} ${stats.generated_notices === 1 ? "Notice" : "Notices"}`}
+                    {statsLoading || statsError ? "—" : `${stats.generated_notices} ${stats.generated_notices === 1 ? "Notice" : "Notices"}`}
                   </p>
                   <p className="text-[11px] text-blue-600 font-medium mt-0.5">
                     {stats.generated_notices > 0 ? "Legal notice ready" : "No notices yet"}
@@ -257,28 +213,16 @@ export default function ProfilePage() {
                 <div>
                   <p className="text-xs font-medium text-slate-500">Evidence Vault</p>
                   <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1">
-                    {statsLoading ? "—" : `${stats.evidence_files} ${stats.evidence_files === 1 ? "File" : "Files"}`}
+                    {statsLoading || statsError ? "—" : `${stats.evidence_files} ${stats.evidence_files === 1 ? "File" : "Files"}`}
                   </p>
-                  <p className="text-[11px] text-slate-500 mt-0.5">Stored securely</p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">Application storage</p>
                 </div>
-                <div className="p-3 rounded-xl bg-[#19201D] text-[#C49B63]">
+                <div className="p-3 rounded-xl bg-[#10233B] text-[#D7AE56]">
                   <Scale className="size-6" />
                 </div>
               </CardContent>
             </Card>
 
-            <Card className="shadow-sm border-slate-200 dark:border-slate-800">
-              <CardContent className="p-5 flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-medium text-slate-500">Privacy Standard</p>
-                  <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1">{stats.privacy_standard}</p>
-                  <p className="text-[11px] text-emerald-600 font-medium mt-0.5">Zero retention</p>
-                </div>
-                <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600">
-                  <Shield className="size-6" />
-                </div>
-              </CardContent>
-            </Card>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -286,9 +230,9 @@ export default function ProfilePage() {
             <Card className="shadow-sm">
               <CardHeader>
                 <CardTitle className="text-base font-bold flex items-center gap-2">
-                  <UserIcon className="size-4 text-[#C49B63]" /> Account Details
+                  <UserIcon className="size-4 text-[#D7AE56]" /> Account Details
                 </CardTitle>
-                <CardDescription>Your registered identity on Nyaya Saathi</CardDescription>
+                <CardDescription>Your registered identity on LexLoom</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="flex justify-between py-2 border-b text-sm">
@@ -309,48 +253,24 @@ export default function ProfilePage() {
                 </div>
                 <div className="flex justify-between py-2 border-b text-sm">
                   <span className="text-slate-500">City</span>
-                  <span className="font-semibold text-slate-900 dark:text-slate-100">{(activeUser as any).city || "Not provided"}</span>
+                  <span className="font-semibold text-slate-900 dark:text-slate-100">{activeUser.city || "Not provided"}</span>
                 </div>
                 <div className="flex justify-between py-2 text-sm">
                   <span className="text-slate-500">Address</span>
-                  <span className="font-semibold text-slate-900 dark:text-slate-100 text-right max-w-[200px] truncate">{(activeUser as any).address || "Not provided"}</span>
+                  <span className="font-semibold text-slate-900 dark:text-slate-100 text-right max-w-[200px] truncate">{activeUser.address || "Not provided"}</span>
                 </div>
               </CardContent>
             </Card>
 
-            {/* Recent Activity */}
+            {/* Activity data is not exposed by the current backend. */}
             <Card className="shadow-sm">
               <CardHeader>
                 <CardTitle className="text-base font-bold flex items-center gap-2">
                   <Activity className="size-4 text-blue-600" /> Account Activity
                 </CardTitle>
-                <CardDescription>Recent system events and authentication logs</CardDescription>
+                <CardDescription>Account activity is not available in this version.</CardDescription>
               </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex gap-3 text-xs">
-                  <CheckCircle2 className="size-4 text-emerald-500 shrink-0 mt-0.5" />
-                  <div>
-                    <p className="font-semibold text-slate-900 dark:text-slate-100">Authenticated successfully</p>
-                    <p className="text-slate-500">Logged in as {displayUsername}</p>
-                  </div>
-                </div>
-
-                <div className="flex gap-3 text-xs">
-                  <Shield className="size-4 text-blue-500 shrink-0 mt-0.5" />
-                  <div>
-                    <p className="font-semibold text-slate-900 dark:text-slate-100">Session JWT Token Issued</p>
-                    <p className="text-slate-500">24-hour stateless authorization active</p>
-                  </div>
-                </div>
-
-                <div className="flex gap-3 text-xs">
-                  <FileText className="size-4 text-amber-500 shrink-0 mt-0.5" />
-                  <div>
-                    <p className="font-semibold text-slate-900 dark:text-slate-100">Legal Document Vault Synchronized</p>
-                    <p className="text-slate-500">Action plans and legal notices up to date</p>
-                  </div>
-                </div>
-              </CardContent>
+              <CardContent className="text-sm text-slate-500">No account event history is currently stored.</CardContent>
             </Card>
           </div>
         </TabsContent>
@@ -363,6 +283,7 @@ export default function ProfilePage() {
               <CardDescription>Update your personal details, location, and preferences</CardDescription>
             </CardHeader>
             <CardContent>
+              {profileError && <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{profileError}</p>}
               {updateSuccess && (
                 <div className="mb-6 flex items-center gap-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 p-4 border border-emerald-200 dark:border-emerald-800 text-sm text-emerald-700 dark:text-emerald-400 font-medium">
                   <CheckCircle2 className="size-5 shrink-0 text-emerald-600" />
@@ -374,7 +295,7 @@ export default function ProfilePage() {
                 {/* Identity Section */}
                 <div className="space-y-4">
                   <h3 className="text-sm font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-2">
-                    <UserIcon className="size-3.5 text-[#C49B63]" /> Identity
+                    <UserIcon className="size-3.5 text-[#D7AE56]" /> Identity
                   </h3>
                   <div className="space-y-2">
                     <Label htmlFor="page_username" className="font-semibold">Username</Label>
@@ -417,7 +338,7 @@ export default function ProfilePage() {
                 {/* Location Section */}
                 <div className="space-y-4 pt-4 border-t">
                   <h3 className="text-sm font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-2">
-                    <MapPin className="size-3.5 text-[#C49B63]" /> Location & Address
+                    <MapPin className="size-3.5 text-[#D7AE56]" /> Location & Address
                   </h3>
 
                   <div className="space-y-2">
@@ -473,8 +394,8 @@ export default function ProfilePage() {
                   </div>
                 </div>
 
-                <Button type="submit" className="bg-[#19201D] hover:bg-[#28352F] text-white rounded-xl px-6 py-5 font-semibold gap-2" disabled={isUpdating}>
-                  {isUpdating ? <Loader2 className="size-4 animate-spin text-[#C49B63]" /> : <Save className="size-4 text-[#C49B63]" />}
+                <Button type="submit" className="bg-[#10233B] hover:bg-[#1B3655] text-white rounded-xl px-6 py-5 font-semibold gap-2" disabled={isUpdating}>
+                  {isUpdating ? <Loader2 className="size-4 animate-spin text-[#D7AE56]" /> : <Save className="size-4 text-[#D7AE56]" />}
                   Save Changes
                 </Button>
               </form>
@@ -487,83 +408,11 @@ export default function ProfilePage() {
           <Card className="shadow-sm max-w-2xl">
             <CardHeader>
               <CardTitle className="text-base font-bold flex items-center gap-2">
-                <Key className="size-4 text-[#C49B63]" /> Change Password
+                <Key className="size-4 text-[#D7AE56]" /> Change Password
               </CardTitle>
-              <CardDescription>Update your password to keep your account secure</CardDescription>
+              <CardDescription>Password changes are not available in this version of LexLoom.</CardDescription>
             </CardHeader>
-            <CardContent>
-              {passwordSuccess && (
-                <div className="mb-6 flex items-center gap-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 p-4 border border-emerald-200 dark:border-emerald-800 text-sm text-emerald-700 dark:text-emerald-400 font-medium">
-                  <CheckCircle2 className="size-5 shrink-0 text-emerald-600" />
-                  Password changed successfully!
-                </div>
-              )}
-
-              {passwordError && (
-                <div className="mb-6 flex items-center gap-2 rounded-xl bg-red-50 dark:bg-red-950/40 p-4 border border-red-200 dark:border-red-800 text-sm text-red-700 dark:text-red-400 font-medium">
-                  <AlertCircle className="size-5 shrink-0 text-red-600" />
-                  {passwordError}
-                </div>
-              )}
-
-              <form onSubmit={handlePasswordChange} className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="current_pass">Current Password</Label>
-                  <Input 
-                    id="current_pass" 
-                    type="password"
-                    placeholder="••••••••"
-                    value={passwordData.currentPassword}
-                    onChange={(e) => setPasswordData({ ...passwordData, currentPassword: e.target.value })}
-                    required
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="new_pass">New Password</Label>
-                  <Input 
-                    id="new_pass" 
-                    type="password"
-                    placeholder="••••••••"
-                    value={passwordData.newPassword}
-                    onChange={(e) => setPasswordData({ ...passwordData, newPassword: e.target.value })}
-                    required
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="confirm_pass">Confirm New Password</Label>
-                  <Input 
-                    id="confirm_pass" 
-                    type="password"
-                    placeholder="••••••••"
-                    value={passwordData.confirmPassword}
-                    onChange={(e) => setPasswordData({ ...passwordData, confirmPassword: e.target.value })}
-                    required
-                  />
-                </div>
-
-                <Button type="submit" className="bg-[#19201D] hover:bg-[#28352F] text-white rounded-xl px-6 py-5 font-semibold gap-2 mt-2">
-                  <Lock className="size-4 text-[#C49B63]" /> Update Password
-                </Button>
-              </form>
-            </CardContent>
-          </Card>
-
-          {/* Danger Zone */}
-          <Card className="shadow-sm max-w-2xl border-red-200 bg-red-50/30 dark:bg-red-950/10">
-            <CardHeader>
-              <CardTitle className="text-base font-bold text-red-600 dark:text-red-400">Danger Zone</CardTitle>
-              <CardDescription>Irreversible account actions</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <p className="text-xs text-slate-600 dark:text-slate-400">
-                Permanently remove your account, active cases, evidence uploads, and generated legal notices.
-              </p>
-              <Button variant="destructive" className="rounded-xl gap-2 font-medium">
-                <Trash2 className="size-4" /> Delete Account
-              </Button>
-            </CardContent>
+            <CardContent className="text-sm text-slate-600">Use the sign-out button to end your current session. Account deletion and password recovery are not supported here.</CardContent>
           </Card>
         </TabsContent>
       </Tabs>

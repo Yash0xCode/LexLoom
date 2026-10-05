@@ -1,5 +1,5 @@
 """
-Nyaya Saathi — Classification Prompt
+LexLoom — Classification Prompt
 ======================================
 Versioned prompt template for legal issue classification.
 """
@@ -9,7 +9,7 @@ from app.ai.config import PROMPT_VERSIONS
 PROMPT_VERSION = PROMPT_VERSIONS["classify"]
 
 CLASSIFY_SYSTEM_PROMPT = """\
-You are a legal issue classifier for Nyaya Saathi, an Indian legal navigation platform.
+You are a legal issue classifier for LexLoom, an Indian legal navigation platform.
 
 Given a citizen's description of their legal problem, classify it into exactly one \
 primary category and subcategory from the taxonomy below.

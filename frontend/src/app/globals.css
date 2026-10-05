@@ -49,86 +49,86 @@
 }
 
 :root {
-  /* Nyaya Saathi - Warm Beige/Ivory Light Theme */
-  --background: #F7F3EA;
-  --foreground: #292824;
-  --card: #FFFDF8;
-  --card-foreground: #292824;
-  --popover: #FFFDF8;
-  --popover-foreground: #292824;
-  --primary: #344E5C;
-  --primary-foreground: #FFFDF8;
-  --secondary: #F1ECE2;
-  --secondary-foreground: #344E5C;
-  --muted: #F1ECE2;
-  --muted-foreground: #8A867D;
-  --accent: #F1ECE2;
-  --accent-foreground: #292824;
-  --destructive: #A24B45;
-  --destructive-foreground: #FFFDF8;
-  --border: #DED8CC;
-  --input: #DED8CC;
-  --ring: #344E5C;
-  --radius: 0.75rem;
+  /* LexLoom legal-tech palette: deep navy, warm gold, and clean paper surfaces. */
+  --background: #F7F8FA;
+  --foreground: #14243A;
+  --card: #FFFFFF;
+  --card-foreground: #14243A;
+  --popover: #FFFFFF;
+  --popover-foreground: #14243A;
+  --primary: #163251;
+  --primary-foreground: #FFFFFF;
+  --secondary: #EEF1F5;
+  --secondary-foreground: #163251;
+  --muted: #F0F2F5;
+  --muted-foreground: #657184;
+  --accent: #F3EBD7;
+  --accent-foreground: #3E3219;
+  --destructive: #A63E42;
+  --destructive-foreground: #FFFFFF;
+  --border: #DEE3EA;
+  --input: #DEE3EA;
+  --ring: #C49A3A;
+  --radius: 0.625rem;
 
-  --success: #557A61;
-  --warning: #A4773C;
+  --success: #347354;
+  --warning: #9A6B16;
 
-  --chart-1: #344E5C;
-  --chart-2: #557A61;
-  --chart-3: #A4773C;
-  --chart-4: #A24B45;
-  --chart-5: #DED8CC;
+  --chart-1: #163251;
+  --chart-2: #347354;
+  --chart-3: #C49A3A;
+  --chart-4: #A63E42;
+  --chart-5: #DEE3EA;
 
-  --sidebar-background: #FFFDF8;
-  --sidebar-foreground: #292824;
-  --sidebar-primary: #344E5C;
-  --sidebar-primary-foreground: #FFFDF8;
-  --sidebar-accent: #F1ECE2;
-  --sidebar-accent-foreground: #292824;
-  --sidebar-border: #DED8CC;
-  --sidebar-ring: #344E5C;
+  --sidebar-background: #10233B;
+  --sidebar-foreground: #F5F7FA;
+  --sidebar-primary: #D7AE56;
+  --sidebar-primary-foreground: #10233B;
+  --sidebar-accent: #1B3655;
+  --sidebar-accent-foreground: #FFFFFF;
+  --sidebar-border: #28415E;
+  --sidebar-ring: #D7AE56;
 }
 
 .dark {
-  /* Nyaya Saathi - Obsidian Dark Theme */
-  --background: #0F172A;
-  --foreground: #F8FAFC;
-  --card: #1E293B;
-  --card-foreground: #F8FAFC;
-  --popover: #1E293B;
-  --popover-foreground: #F8FAFC;
-  --primary: #4F46E5;
+  /* The dark variant keeps the same navy and gold identity. */
+  --background: #0C1727;
+  --foreground: #F2F5F8;
+  --card: #14253A;
+  --card-foreground: #F2F5F8;
+  --popover: #14253A;
+  --popover-foreground: #F2F5F8;
+  --primary: #D7AE56;
   --primary-foreground: #FFFFFF;
-  --secondary: #0D9488;
-  --secondary-foreground: #FFFFFF;
-  --muted: #334155;
-  --muted-foreground: #94A3B8;
-  --accent: #334155;
+  --secondary: #203751;
+  --secondary-foreground: #F2F5F8;
+  --muted: #1C3048;
+  --muted-foreground: #A8B4C4;
+  --accent: #34445A;
   --accent-foreground: #F8FAFC;
-  --destructive: #EF4444;
+  --destructive: #E36C70;
   --destructive-foreground: #F8FAFC;
-  --border: #334155;
-  --input: #334155;
-  --ring: #4F46E5;
+  --border: #293D55;
+  --input: #293D55;
+  --ring: #D7AE56;
 
-  --success: #10B981;
-  --warning: #F59E0B;
+  --success: #54B17B;
+  --warning: #D7AE56;
 
-  --chart-1: #4F46E5;
-  --chart-2: #0D9488;
-  --chart-3: #F59E0B;
-  --chart-4: #EF4444;
-  --chart-5: #334155;
+  --chart-1: #D7AE56;
+  --chart-2: #54B17B;
+  --chart-3: #88A9CF;
+  --chart-4: #E36C70;
+  --chart-5: #293D55;
 
-  --sidebar-background: #0F172A;
-  --sidebar-foreground: #F8FAFC;
-  --sidebar-primary: #4F46E5;
+  --sidebar-background: #091422;
+  --sidebar-foreground: #F2F5F8;
+  --sidebar-primary: #D7AE56;
   --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #1E293B;
-  --sidebar-accent-foreground: #F8FAFC;
-  --sidebar-border: #1E293B;
-  --sidebar-ring: #4F46E5;
+  --sidebar-accent: #172A40;
+  --sidebar-accent-foreground: #FFFFFF;
+  --sidebar-border: #20334A;
+  --sidebar-ring: #D7AE56;
 }
 
 @layer base {
@@ -184,62 +184,45 @@
 
 /* Glass Card — frosted-glass card with subtle border */
 .glass-card {
-  background: rgba(255, 253, 248, 0.6);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(222, 216, 204, 0.5);
+  background: var(--card);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
-  transition: all 0.3s cubic-bezier(0.25, 0.4, 0.25, 1);
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
 }
 
 .glass-card:hover {
-  background: rgba(255, 253, 248, 0.8);
-  border-color: rgba(52, 78, 92, 0.2);
-  box-shadow:
-    0 8px 32px rgba(52, 78, 92, 0.08),
-    0 2px 8px rgba(52, 78, 92, 0.04);
-  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--primary) 22%, var(--border));
+  box-shadow: 0 8px 24px rgba(16, 35, 59, 0.08);
 }
 
 .dark .glass-card {
-  background: rgba(30, 41, 59, 0.5);
-  border-color: rgba(51, 65, 85, 0.6);
+  background: var(--card);
+  border-color: var(--border);
 }
 
 .dark .glass-card:hover {
-  background: rgba(30, 41, 59, 0.7);
-  border-color: rgba(79, 70, 229, 0.3);
-  box-shadow:
-    0 8px 32px rgba(79, 70, 229, 0.1),
-    0 2px 8px rgba(79, 70, 229, 0.06);
+  border-color: color-mix(in srgb, var(--primary) 30%, var(--border));
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
 }
 
-/* Glow Indigo — pulsing glow on primary CTA buttons */
+/* Subtle focus glow for primary actions. */
 .glow-indigo {
-  box-shadow:
-    0 0 20px rgba(52, 78, 92, 0.25),
-    0 0 40px rgba(52, 78, 92, 0.1);
-  transition: box-shadow 0.3s ease;
+  box-shadow: 0 2px 8px rgba(16, 35, 59, 0.12);
+  transition: box-shadow 160ms ease, transform 160ms ease;
 }
 
 .glow-indigo:hover {
   box-shadow:
-    0 0 24px rgba(52, 78, 92, 0.35),
-    0 0 48px rgba(52, 78, 92, 0.15),
-    0 0 64px rgba(52, 78, 92, 0.08);
+    0 4px 12px rgba(16, 35, 59, 0.16);
 }
 
 .dark .glow-indigo {
-  box-shadow:
-    0 0 20px rgba(79, 70, 229, 0.3),
-    0 0 40px rgba(79, 70, 229, 0.12);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
 }
 
 .dark .glow-indigo:hover {
   box-shadow:
-    0 0 24px rgba(79, 70, 229, 0.45),
-    0 0 48px rgba(79, 70, 229, 0.2),
-    0 0 64px rgba(79, 70, 229, 0.1);
+    0 4px 14px rgba(0, 0, 0, 0.26);
 }
 
 /* Gradient Primary — directional gradient fill */
@@ -269,6 +252,17 @@
 
 .animation-delay-4000 {
   animation-delay: 4s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 /* Hide Next.js Development Indicator / Logo Badge */

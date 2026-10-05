@@ -7,7 +7,7 @@ import { motion } from "framer-motion";
 
 import { Button } from "@/components/ui/button";
 import { useCaseStore } from "@/store/case-store";
-import { getDocument, generateDocument } from "@/lib/api";
+import { ApiError, getDocument, generateDocument } from "@/lib/api";
 import type { GeneratedDocument } from "@/lib/types";
 
 export default function DocumentViewerPage({
@@ -31,9 +31,8 @@ export default function DocumentViewerPage({
         const data = await getDocument(caseId);
         setDocument(data);
       } catch (err) {
-        // Only set error if it's not a 404 (meaning it hasn't been generated yet)
-        if (err instanceof Error && !err.message.includes("404") && !err.message.includes("not found")) {
-          setError(err.message);
+        if (!(err instanceof ApiError && err.status === 404)) {
+          setError(err instanceof Error ? err.message : "Could not load the saved document.");
         }
       } finally {
         setIsLoading(false);
@@ -85,9 +84,17 @@ export default function DocumentViewerPage({
               <Copy className="size-3.5" />
               Copy
             </Button>
-            <Button variant="outline" size="sm" className="gap-2">
+            <Button variant="outline" size="sm" className="gap-2" onClick={() => {
+              const blob = new Blob([document.content], { type: "text/plain;charset=utf-8" });
+              const url = URL.createObjectURL(blob);
+              const link = window.document.createElement("a");
+              link.href = url;
+              link.download = `${document.title || "legal-draft"}.txt`;
+              link.click();
+              URL.revokeObjectURL(url);
+            }}>
               <Download className="size-3.5" />
-              PDF
+              Download TXT
             </Button>
             <Button variant="secondary" size="sm" onClick={() => handleGenerate(document.doc_type || document.template_type)} disabled={isGenerating} className="gap-2">
               {isGenerating ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}

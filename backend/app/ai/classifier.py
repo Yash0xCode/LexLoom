@@ -1,5 +1,5 @@
 """
-Nyaya Saathi — Master Legal Classification & Validation Engine
+LexLoom — Master Legal Classification & Validation Engine
 Leverages LLMClient with Structured Outputs (JSON Mode + Pydantic)
 """
 
@@ -92,12 +92,15 @@ class MasterLegalAnalysisResult(BaseModel):
 
     legal_notice: Optional[CalibratedLegalNoticeDraft] = None
 
+    def to_dict(self) -> Dict[str, Any]:
+        return self.model_dump()
+
 
 # ===========================================================================
 # LLM Integration
 # ===========================================================================
 
-SYSTEM_PROMPT = """You are the Nyaya Saathi Legal Classification Engine (India).
+SYSTEM_PROMPT = """You are the LexLoom Legal Classification Engine (India).
 You must analyze the user's issue and return ONLY a valid JSON object matching the requested schema.
 Use the provided Legal Context to strictly base your analysis, reasoning, and statutory citations.
 """

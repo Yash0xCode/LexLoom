@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import type { ChatMessage } from "@/lib/types";
-import { sendChatMessageStream } from "@/lib/api";
+import { getMessages, openChatSession, sendChatMessageStream } from "@/lib/api";
 
 interface ChatState {
   messages: ChatMessage[];
@@ -71,10 +71,21 @@ export const useChatStore = create<ChatState>()((set) => ({
     }
   },
 
-  loadMessages: async () => {
-    // TODO: Implement when backend has chat history endpoint
-    // For now, start with empty messages
-    set({ messages: [], error: null });
+  loadMessages: async (caseId) => {
+    set({ error: null });
+    try {
+      await openChatSession(caseId);
+      const history = await getMessages(caseId);
+      set({ messages: history.map((message) => ({
+        id: message.id,
+        role: message.role === "user" ? "user" : "assistant",
+        content: message.content,
+        timestamp: message.timestamp,
+        citations: message.citations,
+      })) });
+    } catch (err) {
+      set({ messages: [], error: err instanceof Error ? err.message : "Failed to load chat history" });
+    }
   },
 
   clearMessages: () => set({ messages: [], error: null }),

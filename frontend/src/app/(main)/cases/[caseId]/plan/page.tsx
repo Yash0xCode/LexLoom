@@ -55,7 +55,7 @@ export default function ActionPlanPage({
         <div>
           <h2 className="text-lg font-semibold tracking-tight">Action Plan</h2>
           <p className="text-xs text-muted-foreground">
-            {activeCase?.domain || "Analyzing..."} • Case {caseId.split("-")[0]}
+            {activeCase?.domain || "Case"} • {caseId.split("-")[0]}
           </p>
         </div>
       </div>

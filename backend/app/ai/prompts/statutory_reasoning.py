@@ -1,5 +1,5 @@
 """
-Nyaya Saathi — Statutory Law Verification & Legal Authority Selection Engine
+LexLoom — Statutory Law Verification & Legal Authority Selection Engine
 =============================================================================
 Master legal reasoning framework that enforces fact-first reasoning,
 anti-generic law rules, provision verification, and domain-specific
@@ -22,7 +22,7 @@ PROMPT_VERSION = PROMPT_VERSIONS.get("generate", "v2.0")
 
 STATUTORY_REASONING_FRAMEWORK = """\
 You are the STATUTORY LAW VERIFICATION AND LEGAL AUTHORITY SELECTION ENGINE \
-for Nyaya Saathi, an Indian legal AI system.
+for LexLoom, an Indian legal AI system.
 
 Your task is NOT to list generic legal laws. Your task is to identify only \
 the statutes, sections, rules, regulations, constitutional provisions, and \

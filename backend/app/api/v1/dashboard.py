@@ -12,7 +12,6 @@ from app.models.case import Case
 from app.models.evidence import Evidence
 from app.models.action_plan import ActionPlan
 from app.models.document import Document
-from app.models.escalation import Escalation
 
 router = APIRouter(tags=["Dashboard"])
 
@@ -42,13 +41,6 @@ def get_dashboard(
     document_count = (
         db.query(func.count(Document.id))
         .filter(Document.case_id.in_(case_ids))
-        .scalar()
-    ) if case_ids else 0
-
-    # Escalation count
-    escalation_count = (
-        db.query(func.count(Escalation.id))
-        .filter(Escalation.case_id.in_(case_ids), Escalation.status.in_(["REQUESTED", "UNDER_REVIEW"]))
         .scalar()
     ) if case_ids else 0
 
@@ -82,7 +74,8 @@ def get_dashboard(
         "status_counts": status_counts,
         "evidence_uploaded": evidence_count,
         "documents_generated": document_count,
-        "active_escalations": escalation_count,
+        # Escalations are not currently mounted/persisted in the active schema.
+        "active_escalations": 0,
         "completed_actions": completed_actions,
         "pending_actions": pending_actions,
         "recent_cases": recent_cases,

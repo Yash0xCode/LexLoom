@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { Bell, CheckCheck, FileText, FolderOpen, Shield, Info, X } from "lucide-react";
+import { Bell, CheckCheck, Shield, Info, X } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { useNotificationStore } from "@/store/notification-store";
 import { useAuthStore } from "@/store/auth-store";
@@ -28,6 +28,8 @@ export function NotificationDropdown() {
   const {
     notifications,
     unreadCount,
+    isLoading,
+    error,
     fetchNotifications,
     fetchUnreadCount,
     markRead,
@@ -72,7 +74,7 @@ export function NotificationDropdown() {
       <button
         aria-label="Notifications"
         onClick={handleToggle}
-        className="relative flex h-10 w-10 items-center justify-center rounded-full bg-white border border-[#EAE5D9] shadow-sm text-slate-500 hover:text-slate-900 transition-colors"
+        className="relative flex h-10 w-10 items-center justify-center rounded-full bg-white border border-[#DEE3EA] shadow-sm text-slate-500 hover:text-slate-900 transition-colors"
       >
         <Bell className="size-5" />
         {unreadCount > 0 && (
@@ -84,7 +86,7 @@ export function NotificationDropdown() {
 
       {/* Dropdown Panel */}
       {isOpen && (
-        <div className="absolute right-0 top-12 z-50 w-[380px] max-h-[480px] rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden animate-in fade-in-0 slide-in-from-top-2 duration-200">
+        <div className="absolute right-0 top-12 z-50 max-h-[min(480px,calc(100dvh-6rem))] w-[min(380px,calc(100vw-1.5rem))] overflow-hidden rounded-lg border border-border bg-card shadow-xl animate-in fade-in-0 slide-in-from-top-2 duration-200 motion-reduce:animate-none">
           {/* Header */}
           <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5 bg-slate-50/80">
             <div className="flex items-center gap-2">
@@ -118,7 +120,11 @@ export function NotificationDropdown() {
 
           {/* Notification List */}
           <div className="overflow-y-auto max-h-[380px] divide-y divide-slate-50">
-            {notifications.length === 0 ? (
+            {error ? (
+              <p role="alert" className="p-5 text-sm text-red-700">{error}</p>
+            ) : isLoading && notifications.length === 0 ? (
+              <p className="p-8 text-center text-sm text-slate-500">Loading notifications…</p>
+            ) : notifications.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-12 px-6 text-center">
                 <div className="p-3 rounded-full bg-slate-100 mb-3">
                   <Bell className="size-6 text-slate-300" />

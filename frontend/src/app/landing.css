@@ -1,6 +1,6 @@
 .hero-viewport {
   position: relative;
-  background-color: #FCFCFD;
+  background-color: #F7F8FA;
   font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   min-height: 90vh;
   width: 100%;
@@ -19,7 +19,7 @@
 .hero-dot-grid {
   position: absolute;
   inset: 0;
-  background-image: radial-gradient(rgba(15, 23, 42, 0.08) 1.25px, transparent 1.25px);
+  background-image: radial-gradient(rgba(16, 35, 59, 0.08) 1.25px, transparent 1.25px);
   background-size: 24px 24px;
   mask-image: radial-gradient(ellipse 65% 55% at 50% 45%, #000 35%, transparent 100%);
   -webkit-mask-image: radial-gradient(ellipse 65% 55% at 50% 45%, #000 35%, transparent 100%);
@@ -35,7 +35,7 @@
   transform: translate(-50%, -50%);
   width: min(1000px, 95vw);
   height: min(600px, 85vh);
-  background: radial-gradient(ellipse at center, rgba(224, 231, 255, 0.38) 0%, rgba(254, 240, 138, 0.26) 45%, rgba(254, 205, 211, 0.22) 70%, transparent 85%);
+  background: radial-gradient(ellipse at center, rgba(215, 174, 86, 0.14) 0%, rgba(226, 233, 241, 0.28) 48%, transparent 80%);
   pointer-events: none;
   z-index: 0;
   border-radius: 50%;
@@ -44,13 +44,13 @@
 
 /* Subtle Ambient Mesh Canvas for sections below Hero */
 .subtle-mesh-canvas {
-  background-color: #FCFCFD;
+  background-color: #F7F8FA;
   background-image: 
-    radial-gradient(ellipse 65% 45% at 0% 15%, rgba(254, 205, 211, 0.28), transparent 55%),
-    radial-gradient(ellipse 65% 45% at 100% 15%, rgba(254, 240, 138, 0.24), transparent 55%),
-    radial-gradient(ellipse 55% 40% at 50% 50%, rgba(224, 231, 255, 0.22), transparent 50%),
-    radial-gradient(ellipse 65% 45% at 0% 85%, rgba(255, 228, 230, 0.25), transparent 55%),
-    radial-gradient(ellipse 65% 45% at 100% 85%, rgba(254, 243, 199, 0.25), transparent 55%);
+    radial-gradient(ellipse 65% 45% at 0% 15%, rgba(22, 50, 81, 0.06), transparent 55%),
+    radial-gradient(ellipse 65% 45% at 100% 15%, rgba(215, 174, 86, 0.08), transparent 55%),
+    radial-gradient(ellipse 55% 40% at 50% 50%, rgba(226, 233, 241, 0.42), transparent 50%),
+    radial-gradient(ellipse 65% 45% at 0% 85%, rgba(22, 50, 81, 0.05), transparent 55%),
+    radial-gradient(ellipse 65% 45% at 100% 85%, rgba(215, 174, 86, 0.06), transparent 55%);
   background-attachment: local;
 }
 
@@ -70,7 +70,7 @@
 
 .hero-headline {
   font-family: inherit;
-  color: #0F172A;
+  color: #10233B;
   font-size: clamp(36px, 6.8vw, 76px);
   letter-spacing: -0.035em;
   line-height: 1.08;
@@ -88,16 +88,16 @@
 }
 
 .hero-cta {
-  background: #0F172A;
+  background: #10233B;
   color: #ffffff;
   font-family: inherit;
   font-weight: 600;
   font-size: clamp(14.5px, 1.5vw, 16px);
   padding: 15px 34px;
   border-radius: 999px;
-  border: 1px solid rgba(15, 23, 42, 0.08);
+  border: 1px solid rgba(16, 35, 59, 0.12);
   cursor: pointer;
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.15), 0 2px 4px rgba(15, 23, 42, 0.06);
+  box-shadow: 0 4px 14px rgba(16, 35, 59, 0.15), 0 2px 4px rgba(16, 35, 59, 0.06);
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   display: inline-flex;
   align-items: center;
@@ -105,10 +105,10 @@
   letter-spacing: -0.01em;
 }
 .hero-cta:hover {
-  background: #1E293B;
+  background: #1B3655;
   color: #ffffff;
   transform: translateY(-2px);
-  box-shadow: 0 10px 25px rgba(15, 23, 42, 0.2), 0 4px 8px rgba(15, 23, 42, 0.08);
+  box-shadow: 0 10px 25px rgba(16, 35, 59, 0.2), 0 4px 8px rgba(16, 35, 59, 0.08);
 }
 .hero-cta:active {
   transform: translateY(0);
@@ -175,7 +175,7 @@
   transition: background-color 0.2s ease;
 }
 .mobile-link:hover, .mobile-link.active {
-  background-color: #F1ECE2;
+  background-color: #F3EBD7;
 }
 .burger {
   width: 48px;

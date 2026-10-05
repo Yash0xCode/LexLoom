@@ -1,5 +1,5 @@
 """
-RAG (Retrieval-Augmented Generation) package for Nyaya Saathi.
+RAG (Retrieval-Augmented Generation) package for LexLoom.
 
 Provides:
   - Hierarchical legal text chunking (`chunker.py`)

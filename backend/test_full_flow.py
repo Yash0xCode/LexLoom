@@ -5,7 +5,7 @@ import sys
 BASE_URL = "http://127.0.0.1:8000/api/v1"
 
 def run_tests():
-    print("=== Testing Nyaya Saathi Dynamic Flow ===")
+    print("=== Testing LexLoom Dynamic Flow ===")
     
     # 1. Health check & Auth
     try:
@@ -20,7 +20,7 @@ def run_tests():
     # Get Token
     auth_token = None
     try:
-        reg_payload = {"email": "tester@nyayasaathi.in", "password": "password123", "full_name": "Test Citizen"}
+        reg_payload = {"email": "tester@lexloom.in", "password": "password123", "full_name": "Test Citizen"}
         req = urllib.request.Request(
             f"{BASE_URL}/auth/register",
             data=json.dumps(reg_payload).encode('utf-8'),
@@ -30,7 +30,7 @@ def run_tests():
     except Exception:
         pass
 
-    login_payload = {"email": "tester@nyayasaathi.in", "password": "password123"}
+    login_payload = {"email": "tester@lexloom.in", "password": "password123"}
     req = urllib.request.Request(
         f"{BASE_URL}/auth/login",
         data=json.dumps(login_payload).encode('utf-8'),
