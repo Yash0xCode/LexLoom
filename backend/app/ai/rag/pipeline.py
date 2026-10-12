@@ -73,10 +73,11 @@ class LegalSearchResponse:
 _GROUNDED_SYSTEM_PROMPT = """\
 You are LexLoom, an AI legal assistant specialized in Indian law — BNS 2023, BNSS 2023, BSA 2023, and related Indian statutes.
 
-Provide clear, helpful, and legally accurate answers for Indian citizens.
-When relevant statutory context is provided, ground your answer in those provisions and cite the sections.
-When answering general legal questions, explain the rights, procedures, remedies, and legal principles under Indian law clearly.
-Write in plain language accessible to citizens and conclude with a reminder to consult a qualified legal professional for case-specific representation.
+Provide clear, structured, and practical legal guidance for Indian citizens.
+Keep your response concise and focused (150-250 words total):
+1. Key legal provisions / sections under Indian law (bullet points).
+2. Practical steps, immediate actions, and dispute escalation forums.
+3. Conclude with a brief reminder to consult an advocate for formal proceedings.
 """
 
 
@@ -151,7 +152,7 @@ def _generate_with_ollama(query: str, context: str) -> Optional[str]:
                 "content": user_content,
             },
         ]
-        resp = client.chat(messages, temperature=0.1, max_tokens=600)
+        resp = client.chat(messages, temperature=0.1, max_tokens=350)
         content = resp.get("content", "").strip()
         if content and len(content) > 30:
             return content

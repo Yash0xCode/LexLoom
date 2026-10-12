@@ -287,37 +287,82 @@ def handle_chat(db: Session, case: Case, message: str) -> ChatResponse:
 
 def handle_chat_stream(db: Session, case: Case, message: str):
     """
-    Handle a single chat turn as an SSE stream.
+    Handle a single chat turn as an SSE stream with real-time token streaming.
+    Yields sources within 1 second, then streams tokens directly from Ollama.
     """
-    from app.ai.rag.pipeline import run_rag_pipeline
-
-    result = run_rag_pipeline(
-        query=message,
-        case_id=str(case.id),
-        user_id=str(case.user_id),
-        include_case_evidence=True,
-        top_k=8,
+    from app.ai.rag.hybrid_retriever import get_hybrid_retriever
+    from app.ai.rag.pipeline import (
+        _format_context,
+        _extract_citations,
+        _GROUNDED_SYSTEM_PROMPT,
+        _generate_fallback_answer,
+        LegalSearchResponse,
     )
+    from app.ai.llm.ollama_client import get_ollama_client
+
+    retriever = get_hybrid_retriever()
+    try:
+        chunks = retriever.retrieve(message, top_k=5, mode="hybrid")
+    except Exception:
+        chunks = []
+
+    citations = _extract_citations(chunks)
     sources = [
         {
             "title": citation.act,
             "section": citation.section_number,
             "source_url": citation.source_url,
         }
-        for citation in result.citations
+        for citation in citations
     ]
 
-    # Persist the complete turn once in the AI session tables before streaming.
-    _persist_ai_turn(db, case, message, result)
-
-    # Yield sources first
+    # Yield sources first so UI displays them immediately (under 1 second)
     yield f"data: {json.dumps({'type': 'sources', 'sources': sources})}\n\n"
 
-    # Stream the canonical grounded answer in small chunks for the existing SSE client.
-    words = result.answer.split(" ")
-    for index, word in enumerate(words):
-        chunk = word + (" " if index < len(words) - 1 else "")
-        yield f"data: {json.dumps({'type': 'chunk', 'text': chunk})}\n\n"
+    ollama = get_ollama_client()
+    full_answer_parts = []
+    if ollama.is_available():
+        context = _format_context(chunks)
+        has_context = bool(context and context.strip() and "No relevant legal provisions retrieved" not in context)
+        if has_context:
+            user_content = (
+                f"Legal Question: {message}\n\n"
+                f"Retrieved Legal Context:\n{context}\n\n"
+                f"Please provide a grounded legal answer citing the specific provisions above:"
+            )
+        else:
+            user_content = (
+                f"Legal Question: {message}\n\n"
+                f"Please provide a helpful and accurate legal explanation under Indian law:"
+            )
+        messages = [
+            {"role": "system", "content": _GROUNDED_SYSTEM_PROMPT},
+            {"role": "user", "content": user_content},
+        ]
+        try:
+            for token in ollama.chat_stream(messages, max_tokens=350):
+                if token:
+                    full_answer_parts.append(token)
+                    yield f"data: {json.dumps({'type': 'chunk', 'text': token})}\n\n"
+        except Exception as e:
+            logger.warning("Ollama streaming failed: %s", e)
+
+    full_answer = "".join(full_answer_parts).strip()
+    if not full_answer:
+        full_answer = _generate_fallback_answer(message, chunks)
+        words = full_answer.split(" ")
+        for index, word in enumerate(words):
+            chunk = word + (" " if index < len(words) - 1 else "")
+            yield f"data: {json.dumps({'type': 'chunk', 'text': chunk})}\n\n"
+
+    result = LegalSearchResponse(
+        query=message,
+        answer=full_answer,
+        citations=citations,
+        confidence="high",
+        grounding_status="grounded",
+    )
+    _persist_ai_turn(db, case, message, result)
 
 
 

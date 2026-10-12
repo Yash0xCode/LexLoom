@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import time
 import urllib.error
 import urllib.request
@@ -158,6 +159,7 @@ class OllamaClient:
             "options": {
                 "temperature": temperature,
                 "num_predict": max_tokens,
+                "num_thread": int(os.getenv("OLLAMA_NUM_THREADS", "8")),
             },
         }
         start = time.monotonic()
@@ -190,7 +192,7 @@ class OllamaClient:
         *,
         model: str = "",
         temperature: float = 0.1,
-        max_tokens: int = 2048,
+        max_tokens: int = 500,
     ) -> Generator[str, None, None]:
         """Streaming chat completion. Yields token chunks."""
         model = model or self.get_best_available_model() or self.primary_model
@@ -200,6 +202,7 @@ class OllamaClient:
             "options": {
                 "temperature": temperature,
                 "num_predict": max_tokens,
+                "num_thread": int(os.getenv("OLLAMA_NUM_THREADS", "8")),
             },
         }
         yield from self._post_stream("/api/chat", payload)
