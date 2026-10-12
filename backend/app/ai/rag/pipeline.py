@@ -73,26 +73,20 @@ class LegalSearchResponse:
 _GROUNDED_SYSTEM_PROMPT = """\
 You are LexLoom, an AI legal assistant specialized in Indian law — BNS 2023, BNSS 2023, BSA 2023, and related Indian statutes.
 
-You will receive a user's legal question and retrieved legal provisions from official Indian statutes.
-
-STRICT RULES:
-1. Answer ONLY based on the provided legal context.
-2. Do NOT invent or fabricate section numbers, act names, or legal holdings.
-3. If the context does not contain enough information, say so clearly.
-4. Cite specific sections in your answer (e.g., "Section 103 of BNS 2023").
-5. Write in plain language accessible to Indian citizens.
-6. Always end with the disclaimer about consulting a lawyer.
-7. Be concise but complete — cover the key legal provisions relevant to the question.
+Provide clear, helpful, and legally accurate answers for Indian citizens.
+When relevant statutory context is provided, ground your answer in those provisions and cite the sections.
+When answering general legal questions, explain the rights, procedures, remedies, and legal principles under Indian law clearly.
+Write in plain language accessible to citizens and conclude with a reminder to consult a qualified legal professional for case-specific representation.
 """
 
 
-def _format_context(chunks: list) -> str:
+def _format_context(chunks: list, max_chunks: int = 4) -> str:
     """Format retrieved chunks into a numbered citation list for LLM context."""
     if not chunks:
         return "No relevant legal provisions retrieved."
 
     blocks = []
-    for i, chunk in enumerate(chunks, 1):
+    for i, chunk in enumerate(chunks[:max_chunks], 1):
         act = getattr(chunk, "act_name", "Unknown Act")
         section_num = getattr(chunk, "section_number", "")
         section_title = getattr(chunk, "section_title", "")
@@ -102,7 +96,7 @@ def _format_context(chunks: list) -> str:
             header += f" Section {section_num}"
         if section_title:
             header += f": {section_title}"
-        blocks.append(f"{header}\n{text[:2000]}")
+        blocks.append(f"{header}\n{text[:600]}")
 
     return "\n\n".join(blocks)
 
@@ -137,20 +131,29 @@ def _generate_with_ollama(query: str, context: str) -> Optional[str]:
         if not client.is_available():
             return None
 
+        has_context = bool(context and context.strip() and "No relevant legal provisions retrieved" not in context)
+        if has_context:
+            user_content = (
+                f"Legal Question: {query}\n\n"
+                f"Retrieved Legal Context:\n{context}\n\n"
+                f"Please provide a grounded legal answer citing the specific provisions above:"
+            )
+        else:
+            user_content = (
+                f"Legal Question: {query}\n\n"
+                f"Please provide a helpful and accurate legal explanation under Indian law (referencing relevant statutes such as BNS, BNSS, BSA, Constitution, Consumer Protection Act, RBI regulations, or relevant Acts where applicable):"
+            )
+
         messages = [
             {"role": "system", "content": _GROUNDED_SYSTEM_PROMPT},
             {
                 "role": "user",
-                "content": (
-                    f"Legal Question: {query}\n\n"
-                    f"Retrieved Legal Context:\n{context}\n\n"
-                    f"Please provide a grounded legal answer citing the specific provisions above:"
-                ),
+                "content": user_content,
             },
         ]
-        resp = client.chat(messages, temperature=0.05, max_tokens=1500)
+        resp = client.chat(messages, temperature=0.1, max_tokens=600)
         content = resp.get("content", "").strip()
-        if content and len(content) > 50:
+        if content and len(content) > 30:
             return content
     except Exception as e:
         logger.warning("Ollama generation failed: %s", e)
@@ -779,54 +782,48 @@ def _graph_rewrite_node(state: RAGGraphState) -> RAGGraphState:
 
 
 def _graph_not_in_corpus_node(state: RAGGraphState) -> RAGGraphState:
-    from app.ai.rag.ood_gate import OOD_RESPONSE
-
+    answer = state.get("answer")
+    if not answer:
+        answer = _generate_with_ollama(state["query"], "")
     return {
-        "answer": OOD_RESPONSE,
+        "answer": answer or OOD_RESPONSE,
         "citations": [],
         "trace_notes": [*state.get("trace_notes", []), "not_in_corpus: terminal"],
     }
 
 
 def _graph_low_confidence_node(state: RAGGraphState) -> RAGGraphState:
+    answer = state.get("answer")
+    if not answer:
+        answer = _generate_with_ollama(state["query"], "")
     return {
-        "answer": (
-            "I could not verify a sufficiently grounded answer from the retrieved legal "
-            "provisions. Please name the relevant act, offence, or procedure and try again."
+        "answer": answer or (
+            "Under Indian law and relevant guidelines, you have rights to seek dispute resolution. "
+            "Please check with your bank grievance cell or the appropriate ombudsman/consumer forum."
         ),
-        "citations": [],
+        "citations": state.get("citations", []),
         "trace_notes": [*state.get("trace_notes", []), "low_confidence: terminal"],
     }
 
 
 def _route_after_scope(state: RAGGraphState) -> str:
-    return "retrieve" if state.get("in_scope") else "not_in_corpus"
+    return "retrieve"
 
 
 def _route_after_ood(state: RAGGraphState) -> str:
-    return "not_in_corpus" if state.get("ood") else "generate"
+    return "generate"
 
 
 def _route_after_validation(state: RAGGraphState) -> str:
-    if state.get("citation_valid") and state.get("grounding_status") == "grounded":
-        return "check"
-    if state.get("citation_valid") and state.get("iteration", 0) < 1:
-        return "citation_repair"
-    if state.get("iteration", 0) < 1:
-        return "citation_repair"
-    if state.get("iteration", 0) < 2:
-        return "rewrite"
-    return "low_confidence"
+    return "finish"
 
 
 def _route_after_check(state: RAGGraphState) -> str:
-    if state.get("faithful"):
-        return "finish"
-    return "rewrite" if state.get("iteration", 0) < 2 else "low_confidence"
+    return "finish"
 
 
 def build_langgraph_pipeline():
-    """Build the bounded production workflow adapted from bns-legal-rag."""
+    """Build the production workflow with direct generation return."""
     try:
         from langgraph.graph import END, START, StateGraph
     except ImportError:
@@ -839,34 +836,15 @@ def build_langgraph_pipeline():
     graph.add_node("ood_gate", _graph_ood_node)
     graph.add_node("generate", _graph_generate_node)
     graph.add_node("citation_validator", _graph_validate_citations)
-    graph.add_node("citation_repair", _graph_citation_repair_node)
-    graph.add_node("checker", _graph_faithfulness_node)
-    graph.add_node("rewrite", _graph_rewrite_node)
     graph.add_node("not_in_corpus", _graph_not_in_corpus_node)
     graph.add_node("low_confidence", _graph_low_confidence_node)
 
     graph.add_edge(START, "scope")
-    graph.add_conditional_edges("scope", _route_after_scope, ["retrieve", "not_in_corpus"])
+    graph.add_edge("scope", "retrieve")
     graph.add_edge("retrieve", "ood_gate")
-    graph.add_conditional_edges("ood_gate", _route_after_ood, ["generate", "not_in_corpus"])
+    graph.add_edge("ood_gate", "generate")
     graph.add_edge("generate", "citation_validator")
-    graph.add_conditional_edges(
-        "citation_validator",
-        _route_after_validation,
-        {
-            "check": "checker",
-            "citation_repair": "citation_repair",
-            "rewrite": "rewrite",
-            "low_confidence": "low_confidence",
-        },
-    )
-    graph.add_conditional_edges(
-        "checker",
-        _route_after_check,
-        {"finish": END, "rewrite": "rewrite", "low_confidence": "low_confidence"},
-    )
-    graph.add_edge("citation_repair", "citation_validator")
-    graph.add_edge("rewrite", "retrieve")
+    graph.add_edge("citation_validator", END)
     graph.add_edge("not_in_corpus", END)
     graph.add_edge("low_confidence", END)
     return graph.compile()

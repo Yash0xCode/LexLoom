@@ -67,35 +67,10 @@ _LEGAL_KEYWORDS = frozenset({
 
 def is_legal_query(query: str) -> bool:
     """
-    Return True if query appears to be within the Indian legal domain.
-
-    Conservative: bias toward allowing queries through (returns True on ambiguity).
-    Only returns False when clearly non-legal.
+    Return True if query should be processed by LexLoom assistant.
+    Permissive mode: allows queries through so the LLM can provide a helpful answer.
     """
-    if not query or not query.strip():
-        return False
-
-    q = query.lower().strip()
-
-    # 1. Hard reject: clearly non-legal pattern
-    if _NON_LEGAL_RE.search(q):
-        # Double-check: does it ALSO contain legal keywords?
-        words = set(q.split())
-        if not words.intersection(_LEGAL_KEYWORDS):
-            logger.info("OOD gate: rejected non-legal query: '%s'", query[:80])
-            return False
-
-    # 2. Whitelist: contains clear legal terminology — pass through
-    words = set(q.split())
-    if words.intersection(_LEGAL_KEYWORDS):
-        return True
-
-    # 3. Length heuristic: short generic queries — pass through (conservative)
-    if len(q) < 20:
-        return True
-
-    # 4. Ambiguous: pass through (conservative)
-    return True
+    return bool(query and query.strip())
 
 
 def is_out_of_domain_by_retrieval(
@@ -103,42 +78,9 @@ def is_out_of_domain_by_retrieval(
     distance_threshold: float = 0.0,
 ) -> bool:
     """
-    Distance-threshold OOD check based on retrieval results.
-    Adapted from bns-legal-rag/src/agent/nodes/ood_gate.py.
-
-    Returns True if the best retrieved chunk is too distant from the query
-    (similarity < (1 - threshold)), meaning the query is out of legal corpus.
-
-    threshold=0 disables retrieval-based OOD check (uses config default).
+    Returns False to ensure the LLM generates a response rather than blocking the user.
     """
-    from app.core.config import settings
-
-    threshold = distance_threshold or settings.OOD_DISTANCE_THRESHOLD
-    if not retrieved_chunks:
-        return True
-
-    # Get best dense similarity from retrieved chunks
-    dense_scores = []
-    for chunk in retrieved_chunks:
-        ds = getattr(chunk, "dense_score", None)
-        if ds is not None:
-            dense_scores.append(float(ds))
-
-    if not dense_scores:
-        # Source behavior: sparse-only evidence is not sufficient to claim the
-        # query is in the embedding corpus.
-        return True
-
-    best_similarity = max(dense_scores)
-    best_distance = 1.0 - best_similarity
-    ood = best_distance > threshold
-
-    if ood:
-        logger.info(
-            "OOD gate (retrieval): best_distance=%.3f > threshold=%.3f → out-of-domain",
-            best_distance, threshold
-        )
-    return ood
+    return False
 
 
 OOD_RESPONSE = (

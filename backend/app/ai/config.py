@@ -87,7 +87,7 @@ CHUNK_OVERLAP_TOKENS: int = 200
 # Timeouts (seconds)
 # ---------------------------------------------------------------------------
 
-LLM_TIMEOUT_SECONDS: int = 30
+LLM_TIMEOUT_SECONDS: int = 120
 RETRIEVAL_TIMEOUT_SECONDS: int = 10
 OCR_TIMEOUT_SECONDS: int = 60
 EMBEDDING_TIMEOUT_SECONDS: int = 30
