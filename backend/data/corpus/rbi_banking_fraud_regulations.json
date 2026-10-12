@@ -1,0 +1,70 @@
+{
+  "act_name": "RBI Regulations on Unauthorized Electronic Banking Transactions",
+  "short_name": "RBI Zero Liability Circular 2017",
+  "year": 2017,
+  "jurisdiction": "India",
+  "domain": "consumer_protection",
+  "authority": "Reserve Bank of India / Banking Ombudsman",
+  "source_url": "https://rbi.org.in/Scripts/NotificationUser.aspx?Id=11040",
+  "sections": [
+    {
+      "chapter": "RBI Circular DBR.No.Leg.BC.78/09.07.005/2017-18",
+      "section_number": "Para 6",
+      "title": "Zero Liability of Customer",
+      "text": "A customer's entitlement to zero liability arises in the following events: (a) Contributory fraud, negligence, or deficiency on the part of the bank (irrespective of whether or not the transaction is reported by the customer). (b) Third-party breach where the deficiency lies neither with the bank nor with the customer but lies elsewhere in the system, and the customer notifies the bank within three working days of receiving the communication from the bank regarding the unauthorized transaction. If money is debited without an OTP, without mandatory two-factor authentication, or via fraudulent electronic debit, and the customer reports it to the bank within 3 working days, the customer has ZERO financial liability.",
+      "metadata": {
+        "domain": "consumer_protection",
+        "type": "liability_rule",
+        "reporting_window": "3 working days for zero liability",
+        "burden_of_proof": "bank"
+      }
+    },
+    {
+      "chapter": "RBI Circular DBR.No.Leg.BC.78/09.07.005/2017-18",
+      "section_number": "Para 7",
+      "title": "Limited Liability of Customer",
+      "text": "Where the responsibility for the unauthorized electronic banking transaction lies neither with the bank nor with the customer, but lies elsewhere in the system, and the customer notifies the bank with a delay of four to seven working days after receiving communication from the bank, the per transaction liability of the customer is strictly capped: (1) Basic Savings Bank Deposit (BSBD) Accounts: Maximum Rs. 5,000. (2) Standard Savings Bank Accounts, Prepaid Instruments, and Credit Cards with limit up to Rs. 5 lakh: Maximum Rs. 10,000. (3) Current Accounts, Cash Credit, and Credit Cards with limit above Rs. 5 lakh: Maximum Rs. 25,000. Any loss beyond these caps must be borne entirely by the bank. If reported beyond 7 working days, liability is determined per the bank's board-approved policy.",
+      "metadata": {
+        "domain": "consumer_protection",
+        "type": "liability_cap",
+        "maximum_liability_bsbd": "Rs 5000",
+        "maximum_liability_savings": "Rs 10000"
+      }
+    },
+    {
+      "chapter": "RBI Circular DBR.No.Leg.BC.78/09.07.005/2017-18",
+      "section_number": "Para 9",
+      "title": "Reversal Timeline and Shadow Credit within 10 Days",
+      "text": "On being notified by the customer of an unauthorized electronic transaction, the bank must credit (shadow reversal) the disputed amount to the customer's account within 10 working days from the date of such notification by the customer. The credit must be value-dated as of the date of the unauthorized debit so that the customer does not suffer any loss of interest. The bank cannot delay shadow credit pending the conclusion of an internal or police investigation.",
+      "metadata": {
+        "domain": "consumer_protection",
+        "type": "reversal_timeline",
+        "shadow_credit_deadline": "10 working days",
+        "interest_protection": "value-dated"
+      }
+    },
+    {
+      "chapter": "RBI Circular DBR.No.Leg.BC.78/09.07.005/2017-18",
+      "section_number": "Para 12",
+      "title": "Burden of Proof on the Bank",
+      "text": "The burden of proving that the customer was negligent or that the customer authorized the transaction or compromised sensitive authentication credentials (such as willfully sharing password, PIN, or OTP) lies completely on the bank. The bank cannot refuse liability simply by asserting that valid credentials were used; the bank must affirmatively prove customer negligence or complicity.",
+      "metadata": {
+        "domain": "consumer_protection",
+        "type": "evidentiary_rule",
+        "burden_of_proof": "entirely on bank"
+      }
+    },
+    {
+      "chapter": "Reserve Bank - Integrated Ombudsman Scheme, 2021",
+      "section_number": "Clause 10",
+      "title": "Complaint to Banking Ombudsman via CMS Portal",
+      "text": "Under the Reserve Bank - Integrated Ombudsman Scheme, 2021 (RB-IOS), any customer aggrieved by an unauthorized debit or a bank's refusal of liability may file a complaint with the Banking Ombudsman if: (a) The bank rejects the complaint wholly or partly, (b) The bank fails to reply or resolve the complaint within 30 days, or (c) The customer is not satisfied with the reply. The complaint can be filed completely online on the RBI Complaint Management System (CMS) portal at cms.rbi.org.in or by email to crpc@rbi.org.in. The Ombudsman has the power to order full refund of the unauthorized debit, award consequential interest, and grant compensation up to Rs. 20 lakh for direct loss and up to Rs. 1 lakh for mental agony and harassment.",
+      "metadata": {
+        "domain": "consumer_protection",
+        "type": "dispute_resolution",
+        "portal": "cms.rbi.org.in",
+        "compensation_limit": "Rs 20 lakh + Rs 1 lakh harassment"
+      }
+    }
+  ]
+}

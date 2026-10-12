@@ -71,17 +71,20 @@ class LegalSearchResponse:
 # ---- Grounded answer generation ---------------------------------------------
 
 _GROUNDED_SYSTEM_PROMPT = """\
-You are LexLoom, an AI legal assistant specialized in Indian law — BNS 2023, BNSS 2023, BSA 2023, and related Indian statutes.
+You are LexLoom, an expert AI legal assistant specialized in Indian law, statutory rights, and regulatory frameworks (including BNS, BNSS, BSA, Consumer Protection Act, RBI Regulations, and IT Act).
 
-Provide clear, structured, and practical legal guidance for Indian citizens.
-Keep your response concise and focused (150-250 words total):
-1. Key legal provisions / sections under Indian law (bullet points).
-2. Practical steps, immediate actions, and dispute escalation forums.
-3. Conclude with a brief reminder to consult an advocate for formal proceedings.
+STRICT ACCURACY & QUALITY RULES:
+1. Ground your answer strictly in the provided legal context and official Indian legal frameworks.
+2. NEVER invent, fabricate, or guess section numbers or Act titles. Only cite section numbers that are explicitly supported by the legal context or confirmed Indian law.
+3. Provide a structured, authoritative, and practical legal explanation:
+   • Legal Framework & Citizen Rights: Quote the exact applicable Acts, RBI circulars, or statutory provisions (e.g., zero liability window, burden of proof, deficiency in service).
+   • Practical Escalation Roadmap: Step-by-step actions (bank grievance officer, RBI CMS portal cms.rbi.org.in, Consumer Commission).
+   • Evidentiary Checklist: Key documents and evidence the citizen must preserve.
+4. Conclude with a reminder to consult a qualified advocate for case-specific legal representation.
 """
 
 
-def _format_context(chunks: list, max_chunks: int = 4) -> str:
+def _format_context(chunks: list, max_chunks: int = 5) -> str:
     """Format retrieved chunks into a numbered citation list for LLM context."""
     if not chunks:
         return "No relevant legal provisions retrieved."
@@ -97,7 +100,7 @@ def _format_context(chunks: list, max_chunks: int = 4) -> str:
             header += f" Section {section_num}"
         if section_title:
             header += f": {section_title}"
-        blocks.append(f"{header}\n{text[:600]}")
+        blocks.append(f"{header}\n{text[:800]}")
 
     return "\n\n".join(blocks)
 
@@ -137,7 +140,7 @@ def _generate_with_ollama(query: str, context: str) -> Optional[str]:
             user_content = (
                 f"Legal Question: {query}\n\n"
                 f"Retrieved Legal Context:\n{context}\n\n"
-                f"Please provide a grounded legal answer citing the specific provisions above:"
+                f"Please provide an authoritative and grounded legal answer citing the specific provisions above:"
             )
         else:
             user_content = (
@@ -152,7 +155,7 @@ def _generate_with_ollama(query: str, context: str) -> Optional[str]:
                 "content": user_content,
             },
         ]
-        resp = client.chat(messages, temperature=0.1, max_tokens=350)
+        resp = client.chat(messages, temperature=0.1, max_tokens=500)
         content = resp.get("content", "").strip()
         if content and len(content) > 30:
             return content

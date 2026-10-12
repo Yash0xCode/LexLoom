@@ -16,6 +16,13 @@
     },
     {
       "chapter": "Chapter I — Preliminary",
+      "section_number": "2(11)",
+      "title": "Deficiency in service",
+      "text": "'Deficiency' means any fault, imperfection, shortcoming or inadequacy in the quality, nature and manner of performance which is required to be maintained by or under any law for the time being in force or has been undertaken to be performed by a person in pursuance of a contract or otherwise in relation to any service. In banking and electronic financial transactions, failure of security systems, debiting customer accounts without two-factor authentication or without OTP, or refusing to reverse unauthorized debits constitutes actionable deficiency in service against the bank.",
+      "metadata": { "domain": "consumer_protection", "type": "definition", "practical_note": "Directly covers banking deficiency and unauthorized debits" }
+    },
+    {
+      "chapter": "Chapter I — Preliminary",
       "section_number": "2(47)",
       "title": "Unfair trade practice",
       "text": "'Unfair trade practice' means a trade practice which, for the purpose of promoting the sale, use or supply of any goods or for the provision of any service, adopts any unfair method or unfair or deceptive practice including— (i) making any statement, whether orally or in writing or by visible representation including by means of electronic record; (ix) not issuing bill or cash memo or receipt for the goods sold or services rendered in such manner as may be prescribed. Defective goods and deficiency in services are also included. E-commerce sellers refusing refunds for defective goods constitutes unfair trade practice.",
