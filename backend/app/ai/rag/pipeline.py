@@ -233,6 +233,7 @@ def run_rag_pipeline(
     top_k: int = 0,
     use_reranker: bool = False,
     include_case_evidence: bool = False,
+    generate_answer: bool = True,
 ) -> LegalSearchResponse:
     """
     Execute the complete LexLoom Legal RAG pipeline.
@@ -269,6 +270,59 @@ def run_rag_pipeline(
     # ---- 2. Query normalization & intent expansion -------------------------
     normalized_query = normalize_legal_references(query)
     rewritten = normalized_query != query
+
+    # Fast retrieval-only path when LLM answer generation is not requested
+    if not generate_answer:
+        retriever = get_hybrid_retriever()
+        effective_top_k = top_k or settings.RETRIEVAL_TOP_K
+        chunks = retriever.retrieve(
+            normalized_query,
+            top_k=effective_top_k,
+            mode=mode,
+            domain_filter=domain_filter,
+            use_reranker=use_reranker,
+        )
+        if include_case_evidence and case_id and user_id:
+            try:
+                evidence_chunks = retriever.retrieve_case_evidence(
+                    normalized_query,
+                    case_id=case_id,
+                    user_id=user_id,
+                    top_k=settings.EVIDENCE_RETRIEVAL_TOP_K,
+                )
+                chunks.extend(evidence_chunks)
+            except Exception as ev_err:
+                logger.warning("Could not retrieve case evidence: %s", ev_err)
+        citations = _extract_citations(chunks)
+        sources = [
+            {
+                "chunk_id": getattr(chunk, "chunk_id", ""),
+                "title": getattr(chunk, "title", ""),
+                "act_name": getattr(chunk, "act_name", ""),
+                "section_number": getattr(chunk, "section_number", ""),
+                "section_title": getattr(chunk, "section_title", ""),
+                "snippet": getattr(chunk, "chunk_text", "")[:300],
+                "rrf_score": getattr(chunk, "rrf_score", 0.0),
+                "dense_score": getattr(chunk, "dense_score", None),
+                "sparse_score": getattr(chunk, "sparse_score", None),
+            }
+            for chunk in chunks[: settings.RETRIEVAL_FINAL_K]
+        ]
+        return LegalSearchResponse(
+            query=query,
+            answer="",
+            citations=citations,
+            retrieval_results=sources,
+            confidence="high" if len(chunks) >= 3 else "medium",
+            in_corpus=bool(chunks),
+            ood=False,
+            query_rewritten=rewritten,
+            rewritten_query=normalized_query if rewritten else "",
+            retrieval_mode=mode,
+            latency_ms=int((time.monotonic() - start_time) * 1000),
+            grounding_status="retrieval_only",
+        )
+
     # The source-derived bounded graph is the production path. The older linear
     # implementation remains below only as a compatibility fallback if LangGraph
     # is unavailable or a graph node fails during deployment.

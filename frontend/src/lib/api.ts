@@ -20,8 +20,6 @@ const candidateBases = [
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1",
   "http://localhost:8000/api/v1",
   "http://127.0.0.1:8000/api/v1",
-  "http://localhost:8002/api/v1",
-  "http://127.0.0.1:8002/api/v1",
 ];
 
 // ── Generic Fetch Wrapper ───────────────────────────────────────────────────
@@ -45,7 +43,10 @@ export async function getAuthHeaders(): Promise<HeadersInit> {
   if (!token) {
     try {
       const { getSession } = await import("next-auth/react");
-      const session = await getSession();
+      const session = await Promise.race([
+        getSession(),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 1000)),
+      ]);
       if ((session as any)?.accessToken) {
         token = (session as any).accessToken as string;
       }
@@ -82,11 +83,14 @@ export async function apiClient<T>(
   let lastError: any = null;
 
   for (const base of searchBases) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 12000);
     try {
       const url = `${base}${endpoint.startsWith("/") ? endpoint : `/${endpoint}`}`;
       res = await fetch(url, {
         ...options,
         headers: requestHeaders,
+        signal: options.signal || controller.signal,
       });
       if (res.ok || (res.status >= 400 && res.status < 500)) {
         activeBaseUrl = base; // Cache the responsive base URL
@@ -95,6 +99,8 @@ export async function apiClient<T>(
     } catch (err) {
       lastError = err;
       continue;
+    } finally {
+      clearTimeout(timeoutId);
     }
   }
 

@@ -76,7 +76,7 @@ export default function CasesPage() {
       </div>
 
       {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">Could not load cases: {error}</p>}
-      {isLoading ? (
+      {isLoading && cases.length === 0 ? (
         <div className="flex h-64 items-center justify-center">
           <Loader2 className="size-8 animate-spin text-slate-400" />
         </div>

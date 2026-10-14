@@ -69,6 +69,7 @@ export default function CaseWorkspace({ params }: { params: Promise<{ caseId: st
   const [evidenceLoadError, setEvidenceLoadError] = useState<string | null>(null);
   const [legalSources, setLegalSources] = useState<LegalSearchSource[]>([]);
   const [legalSourcesError, setLegalSourcesError] = useState<string | null>(null);
+  const [loadingLegalSources, setLoadingLegalSources] = useState(false);
   const [timelineEvents, setTimelineEvents] = useState<TimelineEvent[]>([]);
   const [timelineLoadError, setTimelineLoadError] = useState<string | null>(null);
   const [timelineTitle, setTimelineTitle] = useState("");
@@ -101,125 +102,157 @@ export default function CaseWorkspace({ params }: { params: Promise<{ caseId: st
   const [chatHistoryError, setChatHistoryError] = useState<string | null>(null);
   const chatBottomRef = useRef<HTMLDivElement>(null);
 
-  const { cases } = useCaseStore();
-
   useEffect(() => {
+    let isCancelled = false;
+
     async function loadWorkspaceData() {
       setLoading(true);
       try {
-        // 1. Fetch Case Data
+        // 1. Fetch Case Data first to unblock UI immediately
         let currentCase: Case | null = null;
         try {
           currentCase = await api.getCase(caseId);
         } catch {
-          const inStore = cases.find((c) => c.id === caseId);
+          const inStore = useCaseStore.getState().cases.find((c) => c.id === caseId);
           if (inStore) currentCase = inStore;
         }
 
+        if (isCancelled) return;
+
         if (!currentCase) {
           setCaseData(null);
+          setLoading(false);
           return;
         }
-        setCaseData(currentCase);
 
-        try {
-          setLegalSourcesError(null);
-          const research = await api.legalSearch({
+        // Immediately populate case data and unblock page skeleton!
+        setCaseData(currentCase);
+        setLoading(false);
+
+        // 2. Fetch all workspace features in parallel without blocking UI
+        setLoadingLegalSources(true);
+        setLegalSourcesError(null);
+        setActionPlanError(null);
+        setEvidenceLoadError(null);
+        setTimelineLoadError(null);
+        setNotesLoadError(null);
+        setChatHistoryError(null);
+
+        Promise.allSettled([
+          // Action Plan
+          api.getActionPlan(caseId).then((plan) => {
+            if (isCancelled) return;
+            if (plan && plan.steps && plan.steps.length > 0) {
+              setActionSteps(
+                plan.steps.map((s, idx) => ({
+                  step: s.step || idx + 1,
+                  status: ["COMPLETED", "completed", "done"].includes(s.status || "") ? "completed" : ["IN_PROGRESS", "in_progress"].includes(s.status || "") ? "current" : "pending",
+                  title: s.title,
+                  explanation: s.description,
+                }))
+              );
+            } else {
+              setActionSteps([]);
+            }
+          }).catch((error) => {
+            if (isCancelled) return;
+            setActionSteps([]);
+            setActionPlanError(error instanceof Error ? error.message : "Could not load action plan.");
+          }),
+
+          // Timeline Events
+          api.fetchTimeline(caseId).then((events) => {
+            if (isCancelled) return;
+            setTimelineEvents(events || []);
+          }).catch((error) => {
+            if (isCancelled) return;
+            setTimelineEvents([]);
+            setTimelineLoadError(error instanceof Error ? error.message : "Could not load timeline events.");
+          }),
+
+          // Case Notes
+          api.fetchCaseNotes(caseId).then((notes) => {
+            if (isCancelled) return;
+            setCaseNotes(notes || []);
+          }).catch((error) => {
+            if (isCancelled) return;
+            setCaseNotes([]);
+            setNotesLoadError(error instanceof Error ? error.message : "Could not load case notes.");
+          }),
+
+          // Evidence List
+          api.listEvidence(caseId).then((evList) => {
+            if (isCancelled) return;
+            setEvidenceItems(evList || []);
+          }).catch((error) => {
+            if (isCancelled) return;
+            setEvidenceItems([]);
+            setEvidenceLoadError(error instanceof Error ? error.message : "Could not load evidence.");
+          }),
+
+          // Chat History
+          (async () => {
+            try {
+              await api.openChatSession(caseId);
+              const history = await api.getMessages(caseId);
+              if (isCancelled) return;
+              if (history && history.length > 0) {
+                setMessages(
+                  history.map((m) => ({
+                    role: m.role === "user" ? "user" : "ai",
+                    text: m.content,
+                    citations: m.citations,
+                  }))
+                );
+              } else {
+                const domainName = currentCase?.title || currentCase?.domain || "your legal matter";
+                setMessages([
+                  {
+                    role: "ai",
+                    text: `Hello! I am your LexLoom AI Legal Navigator. I've reviewed your case regarding **${domainName}**.\n\nI can help you understand your legal rights, draft formal legal notices, or guide you through step-by-step procedures. What would you like assistance with?`,
+                  },
+                ]);
+              }
+            } catch {
+              if (isCancelled) return;
+              setMessages([]);
+              setChatHistoryError("Chat history could not be loaded. You can still send a new question.");
+            }
+          })(),
+
+          // Legal Sources (fast retrieval only, non-blocking)
+          api.legalSearch({
             query: currentCase.issue || currentCase.description || currentCase.summary || "Legal case research",
             case_id: caseId,
             domain_filter: currentCase.domain,
             include_case_evidence: true,
             generate_answer: false,
             top_k: 8,
-          });
-          setLegalSources(research.sources);
-        } catch (error) {
-          setLegalSources([]);
-          setLegalSourcesError(error instanceof Error ? error.message : "Could not load legal sources.");
-        }
+          }).then((research) => {
+            if (isCancelled) return;
+            setLegalSources(research.sources || []);
+          }).catch((error) => {
+            if (isCancelled) return;
+            setLegalSources([]);
+            setLegalSourcesError(error instanceof Error ? error.message : "Could not load legal sources.");
+          }).finally(() => {
+            if (!isCancelled) setLoadingLegalSources(false);
+          }),
+        ]);
 
-        // 2. Fetch Action Plan
-        setActionPlanError(null);
-        try {
-          const plan = await api.getActionPlan(caseId);
-          if (plan && plan.steps && plan.steps.length > 0) {
-            setActionSteps(
-              plan.steps.map((s, idx) => ({
-                step: s.step || idx + 1,
-                status: ["COMPLETED", "completed", "done"].includes(s.status || "") ? "completed" : ["IN_PROGRESS", "in_progress"].includes(s.status || "") ? "current" : "pending",
-                title: s.title,
-                explanation: s.description,
-              }))
-            );
-          } else {
-            setActionSteps([]);
-          }
-        } catch (error) {
-          setActionSteps([]);
-          setActionPlanError(error instanceof Error ? error.message : "Could not load this action plan.");
-        }
-
-        // 3. Fetch Uploaded Evidence
-        try {
-          setEvidenceLoadError(null);
-          const evList = await api.listEvidence(caseId);
-          setEvidenceItems(evList || []);
-        } catch (error) {
-          setEvidenceItems([]);
-          setEvidenceLoadError(error instanceof Error ? error.message : "Could not load evidence.");
-        }
-
-        try {
-          setTimelineLoadError(null);
-          const events = await api.fetchTimeline(caseId);
-          setTimelineEvents(events);
-        } catch (error) {
-          setTimelineEvents([]);
-          setTimelineLoadError(error instanceof Error ? error.message : "Could not load timeline events.");
-        }
-        try {
-          setNotesLoadError(null);
-          setCaseNotes(await api.fetchCaseNotes(caseId));
-        } catch (error) {
-          setCaseNotes([]);
-          setNotesLoadError(error instanceof Error ? error.message : "Could not load case notes.");
-        }
-
-        // 4. Fetch Message History
-        setChatHistoryError(null);
-        try {
-          await api.openChatSession(caseId);
-          const history = await api.getMessages(caseId);
-          if (history && history.length > 0) {
-            setMessages(
-              history.map((m) => ({
-                role: m.role === "user" ? "user" : "ai",
-                text: m.content,
-                citations: m.citations,
-              }))
-            );
-          } else {
-            const domainName = currentCase.title || currentCase.domain || "your legal matter";
-            setMessages([
-              {
-                role: "ai",
-                text: `Hello! I am your LexLoom AI Legal Navigator. I've reviewed your case regarding **${domainName}**.\n\nI can help you understand your legal rights, draft formal legal notices, or guide you through step-by-step procedures. What would you like assistance with?`,
-              },
-            ]);
-          }
-        } catch {
-          setMessages([]);
-          setChatHistoryError("Chat history could not be loaded. You can still send a new question.");
-        }
       } catch (e) {
         console.error("Failed to load workspace data:", e);
       } finally {
-        setLoading(false);
+        if (!isCancelled) setLoading(false);
       }
     }
 
     loadWorkspaceData();
-  }, [caseId, cases]);
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [caseId]);
 
   useEffect(() => {
     chatBottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -489,17 +522,26 @@ export default function CaseWorkspace({ params }: { params: Promise<{ caseId: st
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-3">
-                    {legalSourcesError ? <p role="alert" className="text-sm text-red-700">Could not load legal sources: {legalSourcesError}</p> : legalSources.length > 0 ? legalSources.map((src) => (
-                      <div key={src.chunk_id} className="rounded-xl border border-slate-200 p-4 bg-slate-50/70 space-y-1">
-                        <div className="flex items-center gap-2">
-                          <BookOpen className="size-4 text-[#D7AE56] shrink-0" />
-                          <span className="font-bold text-sm text-slate-900 font-mono">
-                            {src.act_name || src.title} {src.section_number ? `Section ${src.section_number}` : ""}
-                          </span>
-                        </div>
-                        <p className="text-xs text-slate-600 leading-relaxed pl-6">{src.snippet}</p>
+                    {loadingLegalSources ? (
+                      <div className="space-y-3 py-1">
+                        <Skeleton className="h-14 w-full rounded-xl" />
+                        <Skeleton className="h-14 w-full rounded-xl" />
                       </div>
-                    )) : (
+                    ) : legalSourcesError ? (
+                      <p role="alert" className="text-sm text-red-700">Could not load legal sources: {legalSourcesError}</p>
+                    ) : legalSources.length > 0 ? (
+                      legalSources.map((src) => (
+                        <div key={src.chunk_id} className="rounded-xl border border-slate-200 p-4 bg-slate-50/70 space-y-1">
+                          <div className="flex items-center gap-2">
+                            <BookOpen className="size-4 text-[#D7AE56] shrink-0" />
+                            <span className="font-bold text-sm text-slate-900 font-mono">
+                              {src.act_name || src.title} {src.section_number ? `Section ${src.section_number}` : ""}
+                            </span>
+                          </div>
+                          <p className="text-xs text-slate-600 leading-relaxed pl-6">{src.snippet}</p>
+                        </div>
+                      ))
+                    ) : (
                       <p className="text-sm text-slate-500">No legal sources were retrieved for this case yet.</p>
                     )}
                   </CardContent>

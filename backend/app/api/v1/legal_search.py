@@ -150,6 +150,7 @@ def legal_search(
             domain_filter=req.domain_filter,
             top_k=req.top_k,
             include_case_evidence=req.include_case_evidence,
+            generate_answer=req.generate_answer,
         )
     except Exception as e:
         logger.error("RAG pipeline error: %s", e, exc_info=True)
