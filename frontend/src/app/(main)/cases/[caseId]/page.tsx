@@ -5,7 +5,8 @@ import { format } from "date-fns";
 import { 
   ArrowLeft, MessageSquare, ClipboardList, FileText, CheckCircle2, 
   AlertCircle, BookOpen, ExternalLink, Paperclip, Send, Loader2, 
-  Upload, Shield, Scale, Check, Copy, Clock, RefreshCw 
+  Upload, Shield, Scale, Check, Copy, Clock, RefreshCw,
+  Calendar, Plus, Pencil, Trash2, X
 } from "lucide-react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
@@ -17,7 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import * as api from "@/lib/api";
 import { useCaseStore } from "@/store/case-store";
-import type { Case, ActionPlan, EvidenceResponse, LegalSearchSource } from "@/lib/types";
+import type { Case, ActionPlan, EvidenceResponse, LegalSearchSource, TimelineEvent } from "@/lib/types";
 
 type Tab = "overview" | "action-plan" | "evidence" | "chat";
 
@@ -29,7 +30,34 @@ interface ActionStepUI {
   link?: string;
 }
 
-interface TimelineItem { id: string; event: string; time: string; }
+function formatEventDate(dateStr: string) {
+  if (!dateStr) return "";
+  try {
+    if (/^\d{4}-\d{2}-\d{2}/.test(dateStr)) {
+      const [year, month, day] = dateStr.slice(0, 10).split("-").map(Number);
+      const d = new Date(year, month - 1, day);
+      return format(d, "MMM d, yyyy");
+    }
+    const d = new Date(dateStr);
+    return isNaN(d.getTime()) ? dateStr : format(d, "MMM d, yyyy");
+  } catch {
+    return dateStr;
+  }
+}
+
+function toInputDate(dateStr?: string) {
+  if (!dateStr) return format(new Date(), "yyyy-MM-dd");
+  if (/^\d{4}-\d{2}-\d{2}/.test(dateStr)) {
+    return dateStr.slice(0, 10);
+  }
+  try {
+    const d = new Date(dateStr);
+    if (!isNaN(d.getTime())) {
+      return format(d, "yyyy-MM-dd");
+    }
+  } catch {}
+  return format(new Date(), "yyyy-MM-dd");
+}
 
 export default function CaseWorkspace({ params }: { params: Promise<{ caseId: string }> }) {
   const { caseId } = use(params);
@@ -41,10 +69,21 @@ export default function CaseWorkspace({ params }: { params: Promise<{ caseId: st
   const [evidenceLoadError, setEvidenceLoadError] = useState<string | null>(null);
   const [legalSources, setLegalSources] = useState<LegalSearchSource[]>([]);
   const [legalSourcesError, setLegalSourcesError] = useState<string | null>(null);
-  const [timelineEvents, setTimelineEvents] = useState<TimelineItem[]>([]);
+  const [timelineEvents, setTimelineEvents] = useState<TimelineEvent[]>([]);
   const [timelineLoadError, setTimelineLoadError] = useState<string | null>(null);
   const [timelineTitle, setTimelineTitle] = useState("");
+  const [timelineDate, setTimelineDate] = useState(() => format(new Date(), "yyyy-MM-dd"));
+  const [timelineDescription, setTimelineDescription] = useState("");
+  const [addingTimeline, setAddingTimeline] = useState(false);
+  const [showAddTimelineForm, setShowAddTimelineForm] = useState(false);
   const [timelineError, setTimelineError] = useState<string | null>(null);
+
+  // Edit state for timeline events
+  const [editingEventId, setEditingEventId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editDate, setEditDate] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
   const [caseNotes, setCaseNotes] = useState<{ id: string; title: string; content: string; created_at: string }[]>([]);
   const [notesLoadError, setNotesLoadError] = useState<string | null>(null);
   const [noteTitle, setNoteTitle] = useState("");
@@ -133,11 +172,7 @@ export default function CaseWorkspace({ params }: { params: Promise<{ caseId: st
         try {
           setTimelineLoadError(null);
           const events = await api.fetchTimeline(caseId);
-          setTimelineEvents(events.map((event) => ({
-            id: event.id,
-            event: event.title,
-            time: format(new Date(event.event_date), "MMM d, yyyy"),
-          })));
+          setTimelineEvents(events);
         } catch (error) {
           setTimelineEvents([]);
           setTimelineLoadError(error instanceof Error ? error.message : "Could not load timeline events.");
@@ -269,16 +304,80 @@ export default function CaseWorkspace({ params }: { params: Promise<{ caseId: st
 
   const addTimelineEvent = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!timelineTitle.trim()) return;
+    if (!timelineTitle.trim() || !timelineDate) return;
     setTimelineError(null);
+    setAddingTimeline(true);
     try {
-      const created = await api.createTimelineEvent(caseId, { event_date: new Date().toISOString(), title: timelineTitle.trim() });
-      setTimelineEvents((items) => [...items, { id: created.id, event: created.title, time: format(new Date(created.event_date), "MMM d, yyyy") }]);
+      const created = await api.createTimelineEvent(caseId, {
+        event_date: timelineDate,
+        title: timelineTitle.trim(),
+        description: timelineDescription.trim() || undefined,
+      });
+      setTimelineEvents((items) => [...items, created]);
       setTimelineTitle("");
+      setTimelineDescription("");
+      setTimelineDate(format(new Date(), "yyyy-MM-dd"));
+      setShowAddTimelineForm(false);
     } catch (error) {
       setTimelineError(error instanceof Error ? error.message : "Could not add timeline event.");
+    } finally {
+      setAddingTimeline(false);
     }
   };
+
+  const startEditingEvent = (event: TimelineEvent) => {
+    setEditingEventId(event.id);
+    setEditTitle(event.title);
+    setEditDate(toInputDate(event.event_date));
+    setEditDescription(event.description || "");
+    setTimelineError(null);
+  };
+
+  const cancelEditingEvent = () => {
+    setEditingEventId(null);
+    setEditTitle("");
+    setEditDate("");
+    setEditDescription("");
+  };
+
+  const saveEditingEvent = async (eventId: string, event: React.FormEvent) => {
+    event.preventDefault();
+    if (!editTitle.trim() || !editDate) return;
+    setSavingEdit(true);
+    setTimelineError(null);
+    try {
+      const updated = await api.updateTimelineEvent(caseId, eventId, {
+        title: editTitle.trim(),
+        event_date: editDate,
+        description: editDescription.trim() || undefined,
+      });
+      setTimelineEvents((items) =>
+        items.map((item) => (item.id === eventId ? updated : item))
+      );
+      cancelEditingEvent();
+    } catch (error) {
+      setTimelineError(error instanceof Error ? error.message : "Could not update timeline event.");
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const deleteTimelineEvent = async (eventId: string) => {
+    if (!window.confirm("Are you sure you want to delete this timeline event?")) return;
+    setTimelineError(null);
+    try {
+      await api.deleteTimelineEvent(caseId, eventId);
+      setTimelineEvents((items) => items.filter((item) => item.id !== eventId));
+    } catch (error) {
+      setTimelineError(error instanceof Error ? error.message : "Could not delete event.");
+    }
+  };
+
+  const sortedTimelineEvents = [...timelineEvents].sort((a, b) => {
+    const dateA = a.event_date || a.created_at || "";
+    const dateB = b.event_date || b.created_at || "";
+    return dateA.localeCompare(dateB);
+  });
 
   if (loading) {
     return (
@@ -432,47 +531,233 @@ export default function CaseWorkspace({ params }: { params: Promise<{ caseId: st
               {/* Case Timeline */}
               <div>
                 <Card className="shadow-sm border-[#DEE3EA] bg-white">
-                  <CardHeader className="pb-3">
+                  <CardHeader className="pb-3 flex flex-row items-center justify-between">
                     <CardTitle className="text-base font-bold text-slate-900 flex items-center gap-2">
                       <Clock className="size-4 text-[#D7AE56]" /> Case Timeline
                     </CardTitle>
+                    {!showAddTimelineForm && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setShowAddTimelineForm(true)}
+                        className="text-xs h-7 px-2.5 font-semibold text-[#10233B] border-slate-200 hover:bg-slate-50"
+                      >
+                        <Plus className="size-3.5 mr-1 text-[#D7AE56]" /> Add Event
+                      </Button>
+                    )}
                   </CardHeader>
                   <CardContent>
+                    {/* Add Event Form */}
+                    {showAddTimelineForm && (
+                      <form onSubmit={addTimelineEvent} className="mb-4 p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2.5">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                            <Calendar className="size-3.5 text-[#10233B]" /> Add Timeline Milestone
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setShowAddTimelineForm(false)}
+                            className="text-slate-400 hover:text-slate-600"
+                          >
+                            <X className="size-3.5" />
+                          </button>
+                        </div>
+                        
+                        <div>
+                          <label className="text-[11px] font-semibold text-slate-600 block mb-1">
+                            Event Date <span className="text-red-500">*</span>
+                          </label>
+                          <Input
+                            type="date"
+                            aria-label="Event Date"
+                            value={timelineDate}
+                            onChange={(e) => setTimelineDate(e.target.value)}
+                            className="h-8 text-xs bg-white"
+                            required
+                          />
+                        </div>
+
+                        <div>
+                          <label className="text-[11px] font-semibold text-slate-600 block mb-1">
+                            Milestone / Title <span className="text-red-500">*</span>
+                          </label>
+                          <Input
+                            aria-label="Timeline event title"
+                            placeholder="e.g. Debited without OTP / Formal Notice Sent"
+                            value={timelineTitle}
+                            onChange={(e) => setTimelineTitle(e.target.value)}
+                            className="h-8 text-xs bg-white"
+                            required
+                          />
+                        </div>
+
+                        <div>
+                          <label className="text-[11px] font-semibold text-slate-600 block mb-1">
+                            Details (Optional)
+                          </label>
+                          <Input
+                            aria-label="Timeline event details"
+                            placeholder="e.g. Dispute Ref #94821, Amount: Rs. 25,000"
+                            value={timelineDescription}
+                            onChange={(e) => setTimelineDescription(e.target.value)}
+                            className="h-8 text-xs bg-white"
+                          />
+                        </div>
+
+                        <div className="flex gap-2 pt-1 justify-end">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setShowAddTimelineForm(false)}
+                            className="h-7 text-xs text-slate-600"
+                          >
+                            Cancel
+                          </Button>
+                          <Button
+                            type="submit"
+                            size="sm"
+                            disabled={addingTimeline}
+                            className="h-7 text-xs bg-[#10233B] text-white hover:bg-[#1B3655]"
+                          >
+                            {addingTimeline ? <Loader2 className="size-3 animate-spin mr-1" /> : <Check className="size-3 mr-1" />}
+                            Save Event
+                          </Button>
+                        </div>
+                      </form>
+                    )}
+
                     <div className="space-y-4">
                       {timelineLoadError && <p role="alert" className="text-xs text-red-700">{timelineLoadError}</p>}
-                      {!timelineLoadError && timelineEvents.length ? timelineEvents.map((event, i) => (
-                        <div key={event.id} className="flex gap-3">
-                          <div className="relative mt-1 flex flex-col items-center">
-                            <div className="size-2.5 rounded-full bg-[#10233B]" />
-                            {i !== timelineEvents.length - 1 && (
-                              <div className="absolute top-3.5 bottom-[-16px] w-0.5 bg-slate-200" />
+                      {!timelineLoadError && sortedTimelineEvents.length > 0 ? (
+                        sortedTimelineEvents.map((event, i) => {
+                          const isEditing = editingEventId === event.id;
+                          return (
+                            <div key={event.id} className="flex gap-3">
+                              <div className="relative mt-1 flex flex-col items-center">
+                                <div className="size-2.5 rounded-full bg-[#10233B]" />
+                                {i !== sortedTimelineEvents.length - 1 && (
+                                  <div className="absolute top-3.5 bottom-[-16px] w-0.5 bg-slate-200" />
+                                )}
+                              </div>
+                              <div className="flex-1 pb-2">
+                                {isEditing ? (
+                                  <form onSubmit={(e) => saveEditingEvent(event.id, e)} className="p-2.5 bg-slate-50 border border-slate-300 rounded-lg space-y-2">
+                                    <div className="flex items-center justify-between">
+                                      <span className="text-[11px] font-bold text-slate-700">Edit Event</span>
+                                      <button type="button" onClick={cancelEditingEvent} className="text-slate-400 hover:text-slate-600">
+                                        <X className="size-3.5" />
+                                      </button>
+                                    </div>
+                                    <div>
+                                      <label className="text-[10px] font-semibold text-slate-500 block mb-0.5">Date</label>
+                                      <Input
+                                        type="date"
+                                        value={editDate}
+                                        onChange={(e) => setEditDate(e.target.value)}
+                                        className="h-7 text-xs bg-white"
+                                        required
+                                      />
+                                    </div>
+                                    <div>
+                                      <label className="text-[10px] font-semibold text-slate-500 block mb-0.5">Title</label>
+                                      <Input
+                                        value={editTitle}
+                                        onChange={(e) => setEditTitle(e.target.value)}
+                                        className="h-7 text-xs bg-white"
+                                        required
+                                      />
+                                    </div>
+                                    <div>
+                                      <label className="text-[10px] font-semibold text-slate-500 block mb-0.5">Details (Optional)</label>
+                                      <Input
+                                        value={editDescription}
+                                        onChange={(e) => setEditDescription(e.target.value)}
+                                        className="h-7 text-xs bg-white"
+                                      />
+                                    </div>
+                                    <div className="flex justify-end gap-1.5 pt-1">
+                                      <Button type="button" variant="ghost" size="sm" onClick={cancelEditingEvent} className="h-6 px-2 text-xs">
+                                        Cancel
+                                      </Button>
+                                      <Button type="submit" size="sm" disabled={savingEdit} className="h-6 px-2 text-xs bg-[#10233B] text-white hover:bg-[#1B3655]">
+                                        {savingEdit ? <Loader2 className="size-3 animate-spin mr-1" /> : null} Save
+                                      </Button>
+                                    </div>
+                                  </form>
+                                ) : (
+                                  <div>
+                                    <div className="flex items-start justify-between gap-2">
+                                      <p className="text-xs font-bold text-slate-900 leading-tight">{event.title}</p>
+                                      <div className="flex items-center gap-1.5 shrink-0">
+                                        <button
+                                          title="Edit Event"
+                                          className="text-slate-400 hover:text-blue-700 transition-colors"
+                                          onClick={() => startEditingEvent(event)}
+                                        >
+                                          <Pencil className="size-3" />
+                                        </button>
+                                        <button
+                                          title="Delete Event"
+                                          className="text-slate-400 hover:text-red-700 transition-colors"
+                                          onClick={() => deleteTimelineEvent(event.id)}
+                                        >
+                                          <Trash2 className="size-3" />
+                                        </button>
+                                      </div>
+                                    </div>
+                                    <div className="flex items-center gap-1.5 mt-0.5">
+                                      <Calendar className="size-3 text-[#D7AE56]" />
+                                      <span className="text-[11px] font-medium text-slate-500">
+                                        {formatEventDate(event.event_date)}
+                                      </span>
+                                    </div>
+                                    {event.description && (
+                                      <p className="text-[11px] text-slate-600 mt-1 bg-slate-50 p-1.5 rounded border border-slate-100">
+                                        {event.description}
+                                      </p>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })
+                      ) : (
+                        !timelineLoadError && (
+                          <div className="text-center py-4 px-2 bg-slate-50/50 rounded-xl border border-dashed border-slate-200">
+                            <Clock className="size-5 text-slate-300 mx-auto mb-1" />
+                            <p className="text-xs text-slate-500">No timeline events have been added yet.</p>
+                            <p className="text-[11px] text-slate-400 mt-0.5">Add milestones like transaction date, notice sent, or hearings.</p>
+                            {!showAddTimelineForm && (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setShowAddTimelineForm(true)}
+                                className="mt-2 text-xs h-7 font-semibold"
+                              >
+                                <Plus className="size-3.5 mr-1" /> Add First Event
+                              </Button>
                             )}
                           </div>
-                          <div className="pb-2">
-                            <p className="text-xs font-bold text-slate-900">{event.event}</p>
-                            <p className="text-[11px] text-slate-500 mt-0.5">{event.time}</p>
-                            <div className="mt-1 flex gap-2">
-                              <button className="text-[11px] text-blue-700 underline" onClick={async () => {
-                                const title = window.prompt("Edit timeline event", event.event);
-                                if (title === null || !title.trim()) return;
-                                try { const updated = await api.updateTimelineEvent(caseId, event.id, { title: title.trim() }); setTimelineEvents((items) => items.map((item) => item.id === event.id ? { ...item, event: updated.title } : item)); }
-                                catch (error) { setTimelineError(error instanceof Error ? error.message : "Could not update event."); }
-                              }}>Edit</button>
-                              <button className="text-[11px] text-red-700 underline" onClick={async () => {
-                                if (!window.confirm("Delete this timeline event?")) return;
-                                try { await api.deleteTimelineEvent(caseId, event.id); setTimelineEvents((items) => items.filter((item) => item.id !== event.id)); }
-                                catch (error) { setTimelineError(error instanceof Error ? error.message : "Could not delete event."); }
-                              }}>Delete</button>
-                            </div>
-                          </div>
-                        </div>
-                      )) : !timelineLoadError && <p className="text-xs text-slate-500">No timeline events have been added yet.</p>}
+                        )
+                      )}
                     </div>
 
-                    <form onSubmit={addTimelineEvent} className="mt-4 flex gap-2">
-                      <Input aria-label="Timeline event" placeholder="Add an event" value={timelineTitle} onChange={(event) => setTimelineTitle(event.target.value)} required />
-                      <Button type="submit" variant="outline">Add</Button>
-                    </form>
+                    {!showAddTimelineForm && sortedTimelineEvents.length > 0 && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setShowAddTimelineForm(true)}
+                        className="mt-3 w-full text-xs h-7 font-semibold text-slate-700 border-dashed hover:border-solid hover:bg-slate-50"
+                      >
+                        <Plus className="size-3.5 mr-1 text-[#D7AE56]" /> Add Milestone / Date
+                      </Button>
+                    )}
+
                     {timelineError && <p role="alert" className="mt-2 text-xs text-red-700">{timelineError}</p>}
 
                     <div className="mt-6 pt-4 border-t border-slate-100">
