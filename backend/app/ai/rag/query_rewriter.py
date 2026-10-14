@@ -133,6 +133,12 @@ def expand_legal_intent(query: str) -> List[str]:
         queries.append("domestic violence Protection of Women from Domestic Violence Act 2005")
         queries.append("cruelty to wife BNS Section 85 dowry prohibition")
 
+    # Tenancy, landlord & rental security deposit
+    if any(k in q_lower for k in ["landlord", "tenant", "tenancy", "rent", "deposit", "lease", "eviction", "paint", "wear and tear", "painting"]):
+        queries.append("Transfer of Property Act Section 108(m) reasonable wear and tear exception security deposit")
+        queries.append("Model Tenancy Act Section 13 security deposit refund Section 15 landlord maintenance painting")
+        queries.append("Consumer Protection Act 2019 deficiency in service refund of rental security deposit")
+
     # Deduplication while preserving order
     seen = set()
     unique = []

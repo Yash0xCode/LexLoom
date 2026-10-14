@@ -353,6 +353,7 @@ class HybridRetriever:
     ) -> List[RetrievedChunk]:
         """
         Retrieve PRIVATE case-evidence documents from Qdrant.
+        Falls back to database Evidence table if Qdrant returns 0 hits or is locked.
         STRICTLY filtered to case_id + user_id — never leaks across cases.
         """
         from app.ai.rag.embedder import get_embedding
@@ -361,33 +362,102 @@ class HybridRetriever:
         if not query.strip() or not case_id or not user_id:
             return []
 
-        query_vector = get_embedding(query)
-        qdrant = get_qdrant_store()
-        hits = qdrant.search_case_evidence(
-            query_vector=query_vector,
-            case_id=case_id,
-            user_id=user_id,
-            top_k=top_k,
-        )
-
-        return [
-            RetrievedChunk(
-                chunk_id=hit.chunk_id,
-                title=hit.payload.get("title", ""),
-                chunk_text=hit.chunk_text,
-                act_name="Case Evidence",
-                section_number=str(hit.payload.get("chunk_index", "")),
-                section_title=hit.payload.get("file_name", ""),
-                chapter="",
-                domain="case_evidence",
-                jurisdiction="",
-                source_url="",
-                metadata=hit.payload,
-                rrf_score=hit.score,
-                dense_score=hit.score,
+        hits = []
+        try:
+            query_vector = get_embedding(query)
+            qdrant = get_qdrant_store()
+            hits = qdrant.search_case_evidence(
+                query_vector=query_vector,
+                case_id=case_id,
+                user_id=user_id,
+                top_k=top_k,
             )
-            for hit in hits
-        ]
+        except Exception as qdrant_err:
+            logger.warning("Qdrant case evidence search failed (trying database fallback): %s", qdrant_err)
+
+        if hits:
+            return [
+                RetrievedChunk(
+                    chunk_id=hit.chunk_id,
+                    title=hit.payload.get("title", ""),
+                    chunk_text=hit.chunk_text,
+                    act_name="Case Evidence",
+                    section_number=str(hit.payload.get("chunk_index", "")),
+                    section_title=hit.payload.get("file_name", ""),
+                    chapter="",
+                    domain="case_evidence",
+                    jurisdiction="",
+                    source_url="",
+                    metadata=hit.payload,
+                    rrf_score=hit.score,
+                    dense_score=hit.score,
+                )
+                for hit in hits
+            ]
+
+        # Resilient fallback to SQLite/PostgreSQL Evidence table
+        try:
+            from app.db.session import SessionLocal
+            from app.models.evidence import Evidence
+            with SessionLocal() as db:
+                ev_records = (
+                    db.query(Evidence)
+                    .filter(Evidence.case_id == case_id)
+                    .order_by(Evidence.created_at.desc())
+                    .all()
+                )
+                db_chunks: List[RetrievedChunk] = []
+                for ev in ev_records:
+                    if ev.chunks_json and isinstance(ev.chunks_json, list):
+                        for idx, c in enumerate(ev.chunks_json):
+                            text = c.get("text") or c.get("chunk_text") or str(c)
+                            if text and len(text.strip()) > 15:
+                                db_chunks.append(
+                                    RetrievedChunk(
+                                        chunk_id=f"evidence:{ev.id}:{idx}",
+                                        title=f"Case Document - {ev.file_name}",
+                                        chunk_text=text.strip(),
+                                        act_name="Case Document",
+                                        section_number=str(idx + 1),
+                                        section_title=ev.file_name,
+                                        chapter="",
+                                        domain="case_evidence",
+                                        jurisdiction="",
+                                        source_url="",
+                                        metadata={"file_name": ev.file_name, "category": ev.category},
+                                        rrf_score=1.0,
+                                        dense_score=1.0,
+                                    )
+                                )
+                    elif ev.extracted_text and len(ev.extracted_text.strip()) > 20:
+                        paragraphs = [p.strip() for p in ev.extracted_text.split("\n\n") if len(p.strip()) > 30]
+                        if not paragraphs:
+                            paragraphs = [ev.extracted_text.strip()]
+                        for idx, p in enumerate(paragraphs[:top_k]):
+                            db_chunks.append(
+                                RetrievedChunk(
+                                    chunk_id=f"evidence:{ev.id}:{idx}",
+                                    title=f"Case Document - {ev.file_name}",
+                                    chunk_text=p,
+                                    act_name="Case Document",
+                                    section_number=str(idx + 1),
+                                    section_title=ev.file_name,
+                                    chapter="",
+                                    domain="case_evidence",
+                                    jurisdiction="",
+                                    source_url="",
+                                    metadata={"file_name": ev.file_name, "category": ev.category},
+                                    rrf_score=1.0,
+                                    dense_score=1.0,
+                                )
+                            )
+                if db_chunks:
+                    logger.info("Retrieved %d document chunk(s) from database for case %s", len(db_chunks), case_id)
+                    return db_chunks[:top_k]
+        except Exception as db_err:
+            logger.warning("Database evidence fallback error: %s", db_err)
+
+        return []
 
 
 # ---- module-level singleton ------------------------------------------------

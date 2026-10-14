@@ -250,11 +250,23 @@ def handle_chat(db: Session, case: Case, message: str) -> ChatResponse:
     """
     from app.ai.rag.pipeline import run_rag_pipeline
 
+    case_context_parts = []
+    if case.title:
+        case_context_parts.append(f"Case Title: {case.title}")
+    if case.domain:
+        case_context_parts.append(f"Legal Domain: {case.domain}")
+    if case.issue:
+        case_context_parts.append(f"Legal Issue: {case.issue}")
+    if case.description:
+        case_context_parts.append(f"Case Facts: {case.description}")
+    case_context = "\n".join(case_context_parts) if case_context_parts else None
+
     result = run_rag_pipeline(
         query=message,
         case_id=str(case.id),
         user_id=str(case.user_id),
         include_case_evidence=True,
+        case_context=case_context,
         top_k=8,
     )
     ai_text = result.answer
@@ -301,46 +313,81 @@ def handle_chat_stream(db: Session, case: Case, message: str):
     from app.ai.llm.ollama_client import get_ollama_client
 
     retriever = get_hybrid_retriever()
+    chunks = []
     try:
-        chunks = retriever.retrieve(message, top_k=5, mode="hybrid")
-    except Exception:
-        chunks = []
+        chunks = retriever.retrieve(message, top_k=6, mode="hybrid")
+    except Exception as e:
+        logger.warning("Statute retrieval failed: %s", e)
+
+    # Retrieve private case documents / evidence chunks
+    try:
+        ev_chunks = retriever.retrieve_case_evidence(
+            query=message,
+            case_id=str(case.id),
+            user_id=str(case.user_id),
+            top_k=4,
+        )
+        if ev_chunks:
+            chunks = list(chunks) + list(ev_chunks)
+    except Exception as e:
+        logger.warning("Case evidence retrieval failed: %s", e)
 
     citations = _extract_citations(chunks)
     sources = [
         {
-            "title": citation.act,
-            "section": citation.section_number,
-            "source_url": citation.source_url,
+            "title": getattr(c, "title", None) or getattr(c, "act_name", "Legal Reference"),
+            "section": getattr(c, "section_number", "") or getattr(c, "section_title", ""),
+            "source_url": getattr(c, "source_url", "") or "",
         }
-        for citation in citations
+        for c in chunks[:8]
     ]
 
     # Yield sources first so UI displays them immediately (under 1 second)
     yield f"data: {json.dumps({'type': 'sources', 'sources': sources})}\n\n"
 
+    # Assemble case background context
+    case_context_parts = []
+    if case.title:
+        case_context_parts.append(f"Case Title: {case.title}")
+    if case.domain:
+        case_context_parts.append(f"Legal Domain: {case.domain}")
+    if case.issue:
+        case_context_parts.append(f"Legal Issue: {case.issue}")
+    if case.description:
+        case_context_parts.append(f"Case Facts: {case.description}")
+    case_context = "\n".join(case_context_parts) if case_context_parts else ""
+
     ollama = get_ollama_client()
     full_answer_parts = []
     if ollama.is_available():
-        context = _format_context(chunks)
+        context = _format_context(chunks, max_chunks=8)
         has_context = bool(context and context.strip() and "No relevant legal provisions retrieved" not in context)
+        
+        prompt_sections = []
+        if case_context:
+            prompt_sections.append(f"Case Context:\n{case_context}")
+        prompt_sections.append(f"Legal Question: {message}")
         if has_context:
-            user_content = (
-                f"Legal Question: {message}\n\n"
-                f"Retrieved Legal Context:\n{context}\n\n"
-                f"Please provide a grounded legal answer citing the specific provisions above:"
+            prompt_sections.append(f"Retrieved Context (Statutes & Case Document Chunks):\n{context}")
+            prompt_sections.append(
+                "Instructions:\n"
+                "1. Direct Conclusion: Provide a direct, unequivocal answer to the specific question (e.g. explicitly state whether the landlord can or cannot deduct deposit for repainting walls).\n"
+                "2. Legal Framework & Rights: Quote and explain the relevant statutory provisions and case document facts from the context above (e.g. Transfer of Property Act Section 108(m) reasonable wear and tear exception, Model Tenancy Act Section 13 & 15 landlord maintenance obligations, Consumer Protection Act, or Contract Act as applicable).\n"
+                "3. Burden of Proof: Explain what proof the opposing party must produce to substantiate any deduction (e.g., proof of intentional damage vs normal wear & tear, original contractor invoices, condition reports).\n"
+                "4. Step-by-Step Escalation: Give actionable practical steps (e.g., formal demand notice with deadline, Rent Authority / Rent Court, Consumer Forum via e-Daakhil, or civil remedies).\n"
+                "Answer comprehensively, authoritatively, and professionally."
             )
         else:
-            user_content = (
-                f"Legal Question: {message}\n\n"
-                f"Please provide a helpful and accurate legal explanation under Indian law:"
+            prompt_sections.append(
+                "Please provide a comprehensive, authoritative, and structured legal answer under Indian law addressing the question directly, citing the relevant legal rights, burden of proof, and actionable remedies."
             )
+            
         messages = [
             {"role": "system", "content": _GROUNDED_SYSTEM_PROMPT},
-            {"role": "user", "content": user_content},
+            {"role": "user", "content": "\n\n".join(prompt_sections)},
         ]
         try:
-            for token in ollama.chat_stream(messages, max_tokens=350):
+            for token in ollama.chat_stream(messages, max_tokens=1000):
                 if token:
                     full_answer_parts.append(token)
                     yield f"data: {json.dumps({'type': 'chunk', 'text': token})}\n\n"
@@ -349,7 +396,7 @@ def handle_chat_stream(db: Session, case: Case, message: str):
 
     full_answer = "".join(full_answer_parts).strip()
     if not full_answer:
-        full_answer = _generate_fallback_answer(message, chunks)
+        full_answer = _generate_fallback_answer(message, chunks, case_context=case_context)
         words = full_answer.split(" ")
         for index, word in enumerate(words):
             chunk = word + (" " if index < len(words) - 1 else "")

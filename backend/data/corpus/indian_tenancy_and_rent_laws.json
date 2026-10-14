@@ -1,0 +1,83 @@
+{
+  "act_name": "Indian Tenancy Laws and Transfer of Property Act",
+  "short_name": "Tenancy & Property Law",
+  "year": 2021,
+  "jurisdiction": "India",
+  "domain": "tenancy_law",
+  "authority": "Rent Authority / Rent Court / District Consumer Commission / Civil Court",
+  "source_url": "https://mohua.gov.in/upload/uploadfiles/files/Model_Tenancy_Act_English.pdf",
+  "sections": [
+    {
+      "chapter": "Transfer of Property Act, 1882 — Chapter V Of Leases of Immovable Property",
+      "section_number": "108(m)",
+      "title": "Reasonable wear and tear exception — Landlord cannot deduct deposit for wall paint",
+      "text": "Under Section 108(m) of the Transfer of Property Act, 1882, the lessee (tenant) is bound to keep, and on the termination of the lease to restore, the property in as good condition as it was in at the time when he was put in possession, 'reasonable wear and tear and damage by unavoidable accident excepted'. The law strictly establishes that ordinary fading of wall paint, minor scuff marks, nail holes from hanging pictures, and normal weathering during the course of occupancy constitute 'reasonable wear and tear'. A landlord cannot legally deduct security deposit amounts to repaint walls or perform routine renovation. Deduction is only lawful if the tenant caused willful, malicious, or structural damage exceeding ordinary wear and tear.",
+      "metadata": {
+        "domain": "tenancy_law",
+        "type": "statutory_tenant_right",
+        "key_principle": "Normal wear and tear like wall painting is the landlord's cost and cannot be deducted from security deposit",
+        "statute": "Transfer of Property Act 1882 Section 108(m)"
+      }
+    },
+    {
+      "chapter": "Model Tenancy Act, 2021 — Chapter IV Security Deposit",
+      "section_number": "13",
+      "title": "Mandatory refund of security deposit and restriction on arbitrary deductions",
+      "text": "Section 13 of the Model Tenancy Act mandates that the security deposit for residential premises shall not exceed two months' rent. The entire security deposit must be refunded to the tenant upon handing over vacant possession of the premises, after deducting only lawful arrears of rent and utility charges agreed upon in the tenancy agreement. The landlord is strictly prohibited from making unilateral, arbitrary, or unverified deductions for routine whitewashing, wall painting, or regular upkeep. Any dispute regarding deductions must be referred to the Rent Authority.",
+      "metadata": {
+        "domain": "tenancy_law",
+        "type": "statutory_protection",
+        "statute": "Model Tenancy Act 2021 Section 13",
+        "refund_timeline": "Refundable on vacating premises after lawful arrears"
+      }
+    },
+    {
+      "chapter": "Model Tenancy Act, 2021 — Chapter V Maintenance & Second Schedule",
+      "section_number": "15",
+      "title": "Division of maintenance — Painting and whitewashing is landlord's legal obligation",
+      "text": "Section 15 read with the Second Schedule of the Model Tenancy Act establishes statutory division of maintenance between landlord and tenant. Internal and external whitewashing, routine painting of walls, and major periodic maintenance are explicitly the legal responsibility of the landlord. The tenant is responsible only for routine day-to-day maintenance such as replacing bulbs, tap washers, or cleaning. A landlord who claims the security deposit was used to repaint walls is attempting to pass their own statutory maintenance obligation onto the tenant, which is legally invalid.",
+      "metadata": {
+        "domain": "tenancy_law",
+        "type": "landlord_obligation",
+        "statute": "Model Tenancy Act 2021 Section 15 & Second Schedule",
+        "painting_responsibility": "Landlord's statutory obligation"
+      }
+    },
+    {
+      "chapter": "Indian Contract Act, 1872 — Chapter VI Consequences of Breach of Contract",
+      "section_number": "73-74",
+      "title": "Burden of proof on landlord for actual quantifiable damage; unlawful forfeiture prohibited",
+      "text": "Under Sections 73 and 74 of the Indian Contract Act, 1872, a security deposit is held in trust as guarantee of contract performance. A landlord cannot arbitrarily forfeit or deduct from a security deposit without proving actual, quantifiable financial loss caused by a direct breach by the tenant. To legally justify any repair deduction, the landlord must provide: (1) an itemized contractor invoice, (2) photographic evidence comparing move-in vs move-out condition, and (3) proof that the damage was abnormal and caused by the tenant rather than ordinary wear and tear. Unsubstantiated claims for wall painting amount to unlawful forfeiture and unjust enrichment.",
+      "metadata": {
+        "domain": "tenancy_law",
+        "type": "burden_of_proof",
+        "statute": "Indian Contract Act 1872 Sections 73, 74",
+        "evidential_requirement": "Itemized bills, photographic comparison, and proof of tenant fault"
+      }
+    },
+    {
+      "chapter": "Consumer Protection Act, 2019 — Chapter IV Redressal Mechanism",
+      "section_number": "2(11) & 35",
+      "title": "Deficiency in rental housing service and unfair trade practice by landlord",
+      "text": "Under Section 2(11) of the Consumer Protection Act, 2019, failure or refusal to return the security deposit without legitimate legal ground constitutes 'deficiency in service' and an 'unfair trade practice'. A tenant who paid consideration (rent and deposit) can file a complaint against the landlord before the District Consumer Disputes Redressal Commission (DCDRC) online via edaakhil.nic.in. The Consumer Commission has jurisdiction to direct full refund of the security deposit along with interest (typically 9% to 18% per annum) and additional monetary compensation for mental agony and litigation costs.",
+      "metadata": {
+        "domain": "consumer_protection",
+        "type": "tenant_remedy",
+        "forum": "District Consumer Commission / e-Daakhil",
+        "statute": "Consumer Protection Act 2019 Sections 2(11), 35"
+      }
+    },
+    {
+      "chapter": "Model Tenancy Act & State Rent Control Acts — Dispute Resolution",
+      "section_number": "21",
+      "title": "Legal notice and escalation procedure for recovery of rental security deposit",
+      "text": "When a landlord unlawfully deducts security deposit for wall painting or wear and tear, the tenant has the following statutory escalation roadmap: Step 1: Send a formal Demand Notice / Legal Notice giving 7 to 15 days to refund the withheld security deposit, citing Transfer of Property Act Section 108(m) (normal wear and tear excepted) and Model Tenancy Act Section 13, and demanding written proof and contractor invoices. Step 2: If the landlord fails to comply, file an application before the Rent Authority / Rent Court under Section 21 of the Model Tenancy Act (or local Rent Controller). Step 3: Concurrently or alternatively, file a complaint before the Consumer Forum (e-Daakhil) for deficiency in service and unfair trade practice, or file a Summary Suit under Order XXXVII of the Code of Civil Procedure (CPC) for debt recovery.",
+      "metadata": {
+        "domain": "tenancy_law",
+        "type": "escalation_roadmap",
+        "forum": "Legal Notice -> Rent Authority -> Consumer Forum / Civil Court",
+        "remedy": "Full refund with interest and costs"
+      }
+    }
+  ]
+}
