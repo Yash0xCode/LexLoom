@@ -84,7 +84,7 @@ export async function apiClient<T>(
 
   for (const base of searchBases) {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 12000);
+    const timeoutId = setTimeout(() => controller.abort(), 120000);
     try {
       const url = `${base}${endpoint.startsWith("/") ? endpoint : `/${endpoint}`}`;
       res = await fetch(url, {
@@ -278,17 +278,42 @@ export async function sendChatMessageStream(
   onChunk: (chunk: string) => void,
   onSources: (sources: { act: string; section: string; text?: string }[]) => void,
 ): Promise<void> {
-  const url = `${activeBaseUrl}/cases/${caseId}/chat/stream`;
   const authHeaders = await getAuthHeaders();
+  const searchBases = Array.from(new Set([activeBaseUrl, ...candidateBases]));
 
-  const res = await fetch(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...authHeaders,
-    },
-    body: JSON.stringify({ message }),
-  });
+  let res: Response | null = null;
+  let lastError: any = null;
+
+  for (const base of searchBases) {
+    try {
+      const url = `${base}/cases/${caseId}/chat/stream`;
+      const candidateRes = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...authHeaders,
+        },
+        body: JSON.stringify({ message }),
+      });
+      if (candidateRes.ok) {
+        res = candidateRes;
+        activeBaseUrl = base;
+        break;
+      } else if (candidateRes.status >= 400 && candidateRes.status < 500) {
+        res = candidateRes;
+        break;
+      }
+    } catch (err) {
+      lastError = err;
+      continue;
+    }
+  }
+
+  if (!res) {
+    throw new Error(
+      "Unable to connect to the backend server. Please verify the backend FastAPI server is running on port 8000."
+    );
+  }
 
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));

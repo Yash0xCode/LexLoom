@@ -267,6 +267,7 @@ def handle_chat(db: Session, case: Case, message: str) -> ChatResponse:
         user_id=str(case.user_id),
         include_case_evidence=True,
         case_context=case_context,
+        mode="sparse",
         top_k=8,
     )
     ai_text = result.answer
@@ -302,7 +303,8 @@ def handle_chat_stream(db: Session, case: Case, message: str):
     Handle a single chat turn as an SSE stream with real-time token streaming.
     Yields sources within 1 second, then streams tokens directly from Ollama.
     """
-    from app.ai.rag.hybrid_retriever import get_hybrid_retriever
+    from app.ai.rag.hybrid_retriever import get_hybrid_retriever, RetrievedChunk
+    from app.models.evidence import Evidence
     from app.ai.rag.pipeline import (
         _format_context,
         _extract_citations,
@@ -314,23 +316,62 @@ def handle_chat_stream(db: Session, case: Case, message: str):
 
     retriever = get_hybrid_retriever()
     chunks = []
+    # Fast BM25 retrieval for statutory law (<30ms)
     try:
-        chunks = retriever.retrieve(message, top_k=6, mode="hybrid")
+        chunks = retriever.retrieve(message, top_k=6, mode="sparse")
     except Exception as e:
         logger.warning("Statute retrieval failed: %s", e)
 
-    # Retrieve private case documents / evidence chunks
+    # Fast direct DB lookup for case documents / evidence chunks (<5ms)
     try:
-        ev_chunks = retriever.retrieve_case_evidence(
-            query=message,
-            case_id=str(case.id),
-            user_id=str(case.user_id),
-            top_k=4,
+        ev_records = (
+            db.query(Evidence)
+            .filter(Evidence.case_id == case.id)
+            .order_by(Evidence.created_at.desc())
+            .all()
         )
-        if ev_chunks:
-            chunks = list(chunks) + list(ev_chunks)
+        for ev in ev_records:
+            if ev.chunks_json and isinstance(ev.chunks_json, list):
+                for idx, c in enumerate(ev.chunks_json[:3]):
+                    text = c.get("text") or c.get("chunk_text") or str(c)
+                    if text and len(text.strip()) > 15:
+                        chunks.append(
+                            RetrievedChunk(
+                                chunk_id=f"evidence:{ev.id}:{idx}",
+                                title=f"Case Document - {ev.file_name}",
+                                chunk_text=text.strip(),
+                                act_name="Case Document",
+                                section_number=str(idx + 1),
+                                section_title=ev.file_name,
+                                chapter="",
+                                domain="case_evidence",
+                                jurisdiction="India",
+                                source_url="",
+                                metadata={"file_name": ev.file_name, "category": ev.category},
+                                rrf_score=1.0,
+                            )
+                        )
+            elif ev.extracted_text and len(ev.extracted_text.strip()) > 20:
+                paragraphs = [p.strip() for p in ev.extracted_text.split("\n\n") if len(p.strip()) > 30]
+                for idx, p in enumerate(paragraphs[:3]):
+                    chunks.append(
+                        RetrievedChunk(
+                            chunk_id=f"evidence:{ev.id}:{idx}",
+                            title=f"Case Document - {ev.file_name}",
+                            chunk_text=p,
+                            act_name="Case Document",
+                            section_number=str(idx + 1),
+                            section_title=ev.file_name,
+                            chapter="",
+                            domain="case_evidence",
+                            jurisdiction="India",
+                            source_url="",
+                            metadata={"file_name": ev.file_name, "category": ev.category},
+                            rrf_score=1.0,
+                        )
+                    )
     except Exception as e:
-        logger.warning("Case evidence retrieval failed: %s", e)
+        logger.warning("Fast case evidence retrieval failed: %s", e)
 
     citations = _extract_citations(chunks)
     sources = [
@@ -359,8 +400,10 @@ def handle_chat_stream(db: Session, case: Case, message: str):
 
     ollama = get_ollama_client()
     full_answer_parts = []
+    
+    first_tok = None
     if ollama.is_available():
-        context = _format_context(chunks, max_chunks=8)
+        context = _format_context(chunks, max_chunks=4)
         has_context = bool(context and context.strip() and "No relevant legal provisions retrieved" not in context)
         
         prompt_sections = []
@@ -386,21 +429,55 @@ def handle_chat_stream(db: Session, case: Case, message: str):
             {"role": "system", "content": _GROUNDED_SYSTEM_PROMPT},
             {"role": "user", "content": "\n\n".join(prompt_sections)},
         ]
+
+        import queue
+        import threading
+        token_q: queue.Queue = queue.Queue()
+        stop_evt = threading.Event()
+
+        def _ollama_worker():
+            try:
+                for token in ollama.chat_stream(messages, max_tokens=800):
+                    if stop_evt.is_set():
+                        break
+                    token_q.put(token)
+            except Exception as ex:
+                logger.warning("Ollama chat_stream error: %s", ex)
+            finally:
+                token_q.put(None)
+
+        worker = threading.Thread(target=_ollama_worker, daemon=True)
+        worker.start()
+
+        # Wait up to 6 seconds for first token from Ollama
         try:
-            for token in ollama.chat_stream(messages, max_tokens=1000):
-                if token:
-                    full_answer_parts.append(token)
-                    yield f"data: {json.dumps({'type': 'chunk', 'text': token})}\n\n"
-        except Exception as e:
-            logger.warning("Ollama streaming failed: %s", e)
+            first_tok = token_q.get(timeout=6)
+        except queue.Empty:
+            first_tok = None
+            stop_evt.set()
+
+        if first_tok is not None:
+            full_answer_parts.append(first_tok)
+            yield f"data: {json.dumps({'type': 'chunk', 'text': first_tok})}\n\n"
+            while True:
+                try:
+                    tok = token_q.get(timeout=25)
+                    if tok is None:
+                        break
+                    full_answer_parts.append(tok)
+                    yield f"data: {json.dumps({'type': 'chunk', 'text': tok})}\n\n"
+                except queue.Empty:
+                    break
 
     full_answer = "".join(full_answer_parts).strip()
     if not full_answer:
+        import time
         full_answer = _generate_fallback_answer(message, chunks, case_context=case_context)
         words = full_answer.split(" ")
         for index, word in enumerate(words):
             chunk = word + (" " if index < len(words) - 1 else "")
             yield f"data: {json.dumps({'type': 'chunk', 'text': chunk})}\n\n"
+            time.sleep(0.02)
 
     result = LegalSearchResponse(
         query=message,
