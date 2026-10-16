@@ -1,0 +1,54 @@
+{
+  "act_name": "Information Technology Act",
+  "short_name": "IT Act",
+  "year": 2000,
+  "jurisdiction": "India",
+  "domain": "cyber_law",
+  "authority": "Adjudicating Officer / Cyber Crime Cell / High Court",
+  "source_url": "https://www.meity.gov.in/content/information-technology-act-2000",
+  "sections": [
+    {
+      "chapter": "Chapter IX — Penalties, Compensation and Adjudication",
+      "section_number": "43A",
+      "title": "Compensation for failure to protect sensitive personal data",
+      "text": "Where a body corporate (including banks, financial institutions, and electronic payment intermediaries), possessing, dealing or handling any sensitive personal data or information in a computer resource which it owns, controls or operates, is negligent in implementing and maintaining reasonable security practices and procedures and thereby causes wrongful loss or wrongful gain to any person, such body corporate shall be liable to pay damages by way of compensation to the person so affected. Banks failing to maintain robust authentication infrastructure, allowing debits without valid OTP verification, or suffering data breaches are liable under this section.",
+      "metadata": {
+        "domain": "cyber_law",
+        "type": "corporate_liability",
+        "remedy": "compensation for data/financial loss"
+      }
+    },
+    {
+      "chapter": "Chapter XI — Offences",
+      "section_number": "66C",
+      "title": "Punishment for identity theft",
+      "text": "Whoever, fraudulently or dishonestly make use of the electronic signature, password or any other unique identification feature of any other person (such as One-Time Password / OTP, login credentials, UPI PIN, or biometrics), shall be punished with imprisonment of either description for a term which may extend to three years and shall also be liable to fine which may extend to one lakh rupees.",
+      "metadata": {
+        "domain": "cyber_law",
+        "type": "cyber_offence",
+        "punishment": "up to 3 years imprisonment and fine up to Rs 1 lakh"
+      }
+    },
+    {
+      "chapter": "Chapter XI — Offences",
+      "section_number": "66D",
+      "title": "Punishment for cheating by personation by using computer resource",
+      "text": "Whoever, by means of any computer resource or communication device cheats by personating, shall be punished with imprisonment of either description for a term which may extend to three years and shall also be liable to fine which may extend to one lakh rupees. This section applies directly to cyber fraud, phishing attacks, spoofed banking communications, and unauthorized financial siphoning.",
+      "metadata": {
+        "domain": "cyber_law",
+        "type": "cyber_offence",
+        "punishment": "up to 3 years imprisonment and fine up to Rs 1 lakh"
+      }
+    },
+    {
+      "chapter": "Chapter XII — Intermediary Guidelines",
+      "section_number": "79",
+      "title": "Exemption from liability of intermediary in certain cases",
+      "text": "An intermediary shall not be liable for any third-party information, data, or communication link made available or hosted by him only if the intermediary observes due diligence while discharging its duties and complies with reasonable security guidelines. If a payment intermediary or bank fails to observe due diligence or fails to expeditiously block and trace fraudulent transactions upon notification, statutory exemption under Section 79 does not apply.",
+      "metadata": {
+        "domain": "cyber_law",
+        "type": "intermediary_liability"
+      }
+    }
+  ]
+}

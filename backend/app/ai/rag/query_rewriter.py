@@ -122,9 +122,11 @@ def expand_legal_intent(query: str) -> List[str]:
     if any(k in q_lower for k in ["consumer", "refund", "defective", "product"]):
         queries.append("consumer protection act 2019 defective goods refund ecommerce rules")
 
-    # Cyber fraud
-    if any(k in q_lower for k in ["cyber", "online fraud", "upi fraud", "bank fraud"]):
-        queries.append("cybercrime reporting Section 66D IT Act 2000 RBI customer liability")
+    # Cyber fraud & Banking unauthorized debits
+    if any(k in q_lower for k in ["cyber", "online fraud", "upi fraud", "bank fraud", "otp", "debited", "unauthorized", "unauthorised", "banking", "liability", "transferred"]):
+        queries.append("RBI zero liability circular unauthorized electronic banking transactions shadow credit 10 days")
+        queries.append("Reserve Bank Integrated Ombudsman Scheme 2021 complaint cms portal")
+        queries.append("Section 43A 66C 66D IT Act 2000 identity theft deficiency in banking service")
 
     # Domestic violence
     if any(k in q_lower for k in ["domestic violence", "498a", "cruelty wife"]):

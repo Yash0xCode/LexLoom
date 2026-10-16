@@ -54,7 +54,9 @@ def _structured_call(prompt: str, response_model: type[BaseModel], step: str):
 
 
 def classify_query(query: str):
-    """Adapt bns-legal-rag's structured router with LexLoom scope fallback."""
+    """Adapt bns-legal-rag's router with fast-path for legal queries to prevent CPU timeouts."""
+    if is_legal_query(query):
+        return "legal"
     decision = _structured_call(
         "Classify this Indian legal assistant query as JSON route legal, "
         "out_of_scope, or needs_clarification. Legal includes criminal, civil, "
@@ -68,23 +70,7 @@ def classify_query(query: str):
 
 
 def expand_query_intent(query: str) -> list[str]:
-    """Adapt the source intent-expander; retain deterministic local expansion offline."""
-    decision = _structured_call(
-        "Return JSON with key sub_queries containing 1-5 focused retrieval queries "
-        "for this Indian legal question. Preserve exact act/section references.\nQuery: " + query,
-        SubQueries,
-        "rag_intent_expansion",
-    )
-    if decision is not None:
-        values = []
-        seen = set()
-        for value in decision.sub_queries:
-            value = value.strip()
-            if value and value.lower() not in seen:
-                seen.add(value.lower())
-                values.append(value)
-        if values:
-            return values[:5]
+    """Fast deterministic intent expansion to avoid CPU JSON parsing delays."""
     return expand_legal_intent(query)
 
 
