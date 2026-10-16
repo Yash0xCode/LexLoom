@@ -44,7 +44,16 @@ Reviewed source branch: `custom-changes`, which was five commits ahead of `main`
 
 ## Retrieval observations
 
-On the checked-in local index and a copied Qdrant collection, UPI fraud retrieval returned RBI Zero Liability Circular paragraphs 6, 7, and 9 from sparse search; hybrid results included paragraphs 6, 7, and 12. RBI search also ranked the circular's paragraphs 6 and 7 highly. The UI's `traffic` filter previously returned no sources for the UPI prompt. A five-query sample was not enough to calibrate a safe retrieval-only out-of-domain score threshold, so no such threshold was introduced. Cross-encoder reranking was not evaluated because its model was not cached locally and no download was initiated.
+The comparison used the same local query and index for sparse BM25, dense Qdrant, and hybrid RRF. Scores are local retriever scores (BM25 relevance, dense similarity, or fused rank score) and are not directly comparable across methods.
+
+| Query | Method and ranked results | Passage relevance observed |
+|---|---|---|
+| Unauthorized UPI transfer / customer liability | BM25: RBI Zero Liability Circular 2017, Para 6 (1st, 27.9212), Para 7 (2nd, 19.7947), Para 9 (3rd, 19.2104). Dense: Para 6 (1st, 0.7264), Para 7 (2nd, 0.6980), Para 12 (3rd, 0.6950). Hybrid: Paras 6, 7, and 12 (scores not captured in the run log). | Retrieved passages concern customer liability, transaction reporting and reversal, and burden of proof; these directly address unauthorized electronic transaction protections. |
+| RBI guidance / banking fraud reporting | BM25: RBI Circular Paras 6 (1st, 23.2776), 7 (2nd, 22.729), 12 (3rd, 18.889). Dense: Para 7 (1st, 0.79575), Para 6 (2nd, 0.77266), RBI CMS Ombudsman Clause 10 (3rd, 0.73697). Hybrid placed Paras 6 and 7 at the top; hybrid scores were not captured. | First two results are directly on customer liability and reporting; CMS Ombudsman is relevant to escalation but is a different step in the complaint path. |
+| Ambiguous fairness challenge | BM25: Consumer Protection Act 2(47) unfair trade practice (1st, 9.494), then BSA and BNS definitions. Dense: CPA 2(47) (1st, 0.5853), Constitution Article 32 (2nd, 0.5527), CPA 36 (3rd, 0.545). Hybrid: CPA 2(47), RBI CMS Clause 10, CPA 36; fused scores not captured. | Results are plausible starting points but do not establish which remedy applies. A safe answer needs facts and should not imply that a general fairness complaint automatically meets these provisions. |
+| Clear off-topic recipe question | Before the OOD fix, BM25 returned BNSS anticipatory bail 482 (1st, 4.7548), BNSS 480 (2nd, 4.1786), and BNS criminal intimidation 351 (3rd, 4.045); dense and hybrid results were also unrelated. | The returned bail, fire-mischief, and other criminal-law passages did not support a cooking answer. The new explicit recipe pattern rejects the tested sourdough phrasing before retrieval. |
+
+The UI's `traffic` filter previously returned no sources for the UPI prompt even though the unfiltered index returned the RBI passages above. Known broad UI labels now search without a misleading exact-domain filter and surface a warning. The five-query sample was not enough to calibrate a safe retrieval-based out-of-domain threshold, so none was introduced. Hybrid-plus-reranker was not evaluated because the cross-encoder model was not cached locally and no download was initiated. These observed passages support retrieval relevance for the tested RBI query; they do not prove every generated legal claim is entailed by its citation.
 
 ## Verification snapshot
 

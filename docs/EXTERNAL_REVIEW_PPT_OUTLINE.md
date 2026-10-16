@@ -43,9 +43,9 @@
 - **Speaker note:** The Ollama path does not require a paid AI API.
 
 ## 7. RAG pipeline and legal research
-- **Bullets:** Query rewrite; sparse and dense retrieval; reciprocal-rank fusion; optional reranking; source and citation checks; grounded generation and no-source response.
+- **Bullets:** Query rewrite; sparse and dense retrieval; reciprocal-rank fusion; optional reranking; source and citation checks; grounded generation and no-source response. UPI example: BM25 ranks RBI Paras 6/7/9; dense ranks 6/7/12.
 - **Visual:** request-to-answer retrieval pipeline.
-- **Facts:** UPI sparse results included RBI Circular paragraphs 6, 7, 9; hybrid included paragraphs 6, 7, 12. Topic-filter mismatch was fixed; retrieval-only API skips generation.
+- **Facts:** UPI BM25 scores: RBI Circular Paras 6/7/9 = 27.9212/19.7947/19.2104; dense similarity for Paras 6/7/12 = 0.7264/0.6980/0.6950. Hybrid included Paras 6/7/12 (fused scores not captured). Topic-filter mismatch was fixed; retrieval-only API skips generation.
 - **Speaker note:** This is a representative local inspection, not a legal-accuracy benchmark or proof that all claims are entailed.
 
 ## 8. OCR and document processing
