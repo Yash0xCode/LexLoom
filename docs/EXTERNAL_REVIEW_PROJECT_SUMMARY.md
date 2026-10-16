@@ -8,7 +8,7 @@ The intended users are Indian citizens who need help organizing a legal matter a
 
 ## Branch and review scope
 
-Reviewed source branch: `custom-changes`, which was five commits ahead of `main` at review start and contains local Ollama generation, streaming, and legal-corpus updates. Existing frontend source edits in the original checkout were left untouched and excluded from publication. Verified source commits and focused backend fixes are being published to `main` only; `custom-changes` is not a push target.
+Reviewed source branch: `custom-changes`, which was five commits ahead of `main` at review start and contains local Ollama generation, streaming, and legal-corpus updates. Existing frontend source edits in the original checkout were left untouched and excluded from publication. Verified source commits and focused backend fixes were published to `main` only; `custom-changes` was not a push target.
 
 ## Technology and request flow
 

@@ -4,7 +4,7 @@
 
 **Length:** 12 slides, approximately 10–12 minutes
 
-**Status:** facts below are based on code inspection and the verification snapshot in `EXTERNAL_REVIEW_PROJECT_SUMMARY.md`; update test totals after the complete suite finishes.
+**Status:** facts below reflect the completed review and verification snapshot in `EXTERNAL_REVIEW_PROJECT_SUMMARY.md`.
 
 ## 1. LexLoom: legal information and case workspace
 - **Bullets:** AI-powered legal rights assistant for Indian citizens; local-first legal search and case organization.
@@ -75,5 +75,5 @@
 ## 12. Conclusion and external review questions
 - **Bullets:** LexLoom connects local legal retrieval, case organization, and document processing; review should focus on legal grounding, privacy, and reliability boundaries.
 - **Visual:** concise recap and three questions: Are sources adequate? Are privacy controls sufficient? Which workflow should be validated next?
-- **Facts:** No accuracy or user-impact percentage is claimed; publishing status must be updated after verified `origin/main` publication.
+- **Facts:** No accuracy or user-impact percentage is claimed; the verified `origin/main` update is recorded in the final review report.
 - **Speaker note:** Invite review of the assumptions and identify evidence needed before wider deployment.
