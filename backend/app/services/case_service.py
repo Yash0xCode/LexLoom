@@ -322,6 +322,22 @@ def handle_chat_stream(db: Session, case: Case, message: str):
     except Exception as e:
         logger.warning("Statute retrieval failed: %s", e)
 
+    # Prune irrelevant criminal offense chunks unless explicitly mentioned by user
+    msg_lower = message.lower()
+    pruned_statutes = []
+    for c in chunks:
+        sec = str(getattr(c, "section_number", "")).strip()
+        act = str(getattr(c, "act_name", "")).strip()
+        if "nyaya sanhita" in act.lower() or "bns" in act.lower():
+            if sec in {"63", "64", "65", "66"} and not any(k in msg_lower for k in ["rape", "sexual"]):
+                continue
+            if sec in {"80", "85"} and not any(k in msg_lower for k in ["dowry", "husband", "wife", "domestic", "marriage", "cruelty", "498a"]):
+                continue
+            if sec in {"100", "101", "103", "109"} and not any(k in msg_lower for k in ["murder", "kill", "death"]):
+                continue
+        pruned_statutes.append(c)
+    chunks = pruned_statutes if pruned_statutes else chunks
+
     # Fast direct DB lookup for case documents / evidence chunks (<5ms)
     try:
         ev_records = (
@@ -414,11 +430,11 @@ def handle_chat_stream(db: Session, case: Case, message: str):
             prompt_sections.append(f"Retrieved Context (Statutes & Case Document Chunks):\n{context}")
             prompt_sections.append(
                 "Instructions:\n"
-                "1. Direct Conclusion: Provide a direct, unequivocal answer to the specific question (e.g. explicitly state whether the landlord can or cannot deduct deposit for repainting walls).\n"
-                "2. Legal Framework & Rights: Quote and explain the relevant statutory provisions and case document facts from the context above (e.g. Transfer of Property Act Section 108(m) reasonable wear and tear exception, Model Tenancy Act Section 13 & 15 landlord maintenance obligations, Consumer Protection Act, or Contract Act as applicable).\n"
-                "3. Burden of Proof: Explain what proof the opposing party must produce to substantiate any deduction (e.g., proof of intentional damage vs normal wear & tear, original contractor invoices, condition reports).\n"
-                "4. Step-by-Step Escalation: Give actionable practical steps (e.g., formal demand notice with deadline, Rent Authority / Rent Court, Consumer Forum via e-Daakhil, or civil remedies).\n"
-                "Answer comprehensively, authoritatively, and professionally."
+                "1. Direct Answer & Scope: Address the user's specific question or request directly. If asked to draft a notice or letter, provide the complete, formal draft. If asked about legal rights, disputes, or threats, state the direct conclusion and rights clearly.\n"
+                "2. Statutory Framework: Quote and explain the relevant statutory provisions and legal rights under Indian law (e.g., Bharatiya Nyaya Sanhita, Model Tenancy Act, Transfer of Property Act, Consumer Protection Act, IT Act, etc., as applicable to the scenario).\n"
+                "3. Burden of Proof & Evidence: Detail the evidentiary standards, required documentation, and how evidence must be preserved or produced under the Bharatiya Sakshya Adhiniyam, 2023.\n"
+                "4. Step-by-Step Action Plan: Provide actionable, practical next steps (e.g., formal notice with deadline, emergency helpline/police complaint if threatened, appropriate court or tribunal).\n"
+                "Answer thoroughly, authoritatively, professionally, and tailored strictly to the question asked."
             )
         else:
             prompt_sections.append(
@@ -437,7 +453,7 @@ def handle_chat_stream(db: Session, case: Case, message: str):
 
         def _ollama_worker():
             try:
-                for token in ollama.chat_stream(messages, max_tokens=800):
+                for token in ollama.chat_stream(messages, max_tokens=1000):
                     if stop_evt.is_set():
                         break
                     token_q.put(token)
@@ -449,9 +465,9 @@ def handle_chat_stream(db: Session, case: Case, message: str):
         worker = threading.Thread(target=_ollama_worker, daemon=True)
         worker.start()
 
-        # Wait up to 6 seconds for first token from Ollama
+        # Wait up to 18 seconds for first token from Ollama (handles local CPU prefill)
         try:
-            first_tok = token_q.get(timeout=6)
+            first_tok = token_q.get(timeout=18)
         except queue.Empty:
             first_tok = None
             stop_evt.set()

@@ -129,9 +129,20 @@ def expand_legal_intent(query: str) -> List[str]:
         queries.append("Section 43A 66C 66D IT Act 2000 identity theft deficiency in banking service")
 
     # Domestic violence
-    if any(k in q_lower for k in ["domestic violence", "498a", "cruelty wife"]):
+    if any(k in q_lower for k in ["domestic violence", "498a", "cruelty wife", "dowry", "husband cruelty"]):
         queries.append("domestic violence Protection of Women from Domestic Violence Act 2005")
         queries.append("cruelty to wife BNS Section 85 dowry prohibition")
+
+    # Criminal threats, intimidation & harassment
+    if any(k in q_lower for k in ["threat", "threaten", "harass", "intimidation", "abuse", "danger", "scared", "blackmail"]):
+        queries.append("criminal intimidation Section 351 BNS injury to person property or reputation")
+        queries.append("cognizable offence police FIR Section 173 BNSS complaint procedure")
+        queries.append("electronic evidence audio video recording Section 61 63 BSA")
+
+    # Legal notice & Demand notice drafting
+    if any(k in q_lower for k in ["notice", "demand notice", "legal notice", "draft a notice", "draft notice", "draft demand"]):
+        queries.append("Model Tenancy Act Section 21 legal notice for recovery of rental security deposit")
+        queries.append("Transfer of Property Act Section 108 demand notice 15 days deadline")
 
     # Tenancy, landlord & rental security deposit
     if any(k in q_lower for k in ["landlord", "tenant", "tenancy", "rent", "deposit", "lease", "eviction", "paint", "wear and tear", "painting"]):

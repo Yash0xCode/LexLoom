@@ -151,11 +151,11 @@ def _generate_with_ollama(query: str, context: str, case_context: Optional[str] 
             prompt_sections.append(f"Retrieved Legal Context & Document Chunks:\n{context}")
             prompt_sections.append(
                 "Instructions:\n"
-                "1. Direct Conclusion: Provide a direct, unequivocal answer to the user's specific question (e.g. explicitly state whether the landlord can or cannot deduct deposit for repainting walls).\n"
-                "2. Legal Framework & Rights: Quote and explain the relevant statutory provisions from the retrieved context (e.g. Transfer of Property Act Section 108(m) reasonable wear and tear exception, Model Tenancy Act Section 13 & 15 landlord maintenance obligations, Consumer Protection Act, or Contract Act as applicable).\n"
-                "3. Burden of Proof: Explain what proof the opposing party must produce to substantiate any deduction (e.g., proof of intentional damage vs normal wear & tear, original contractor invoices, condition reports).\n"
-                "4. Step-by-Step Escalation: Give actionable practical steps (e.g., formal demand notice with deadline, Rent Authority / Rent Court, Consumer Forum via e-Daakhil, or civil remedies).\n"
-                "Answer thoroughly, authoritatively, and professionally."
+                "1. Direct Answer & Scope: Address the user's specific question or request directly. If asked to draft a notice or letter, provide the complete, formal draft. If asked about legal rights, disputes, or threats, state the direct conclusion and rights clearly.\n"
+                "2. Statutory Framework: Quote and explain the relevant statutory provisions and legal rights under Indian law (e.g., Bharatiya Nyaya Sanhita, Model Tenancy Act, Transfer of Property Act, Consumer Protection Act, IT Act, etc., as applicable to the scenario).\n"
+                "3. Burden of Proof & Evidence: Detail the evidentiary standards, required documentation, and how evidence must be preserved or produced under the Bharatiya Sakshya Adhiniyam, 2023.\n"
+                "4. Step-by-Step Action Plan: Provide actionable, practical next steps (e.g., formal notice with deadline, emergency helpline/police complaint if threatened, appropriate court or tribunal).\n"
+                "Answer thoroughly, authoritatively, professionally, and tailored strictly to the question asked."
             )
         else:
             prompt_sections.append(
@@ -210,52 +210,176 @@ def _generate_with_cloud_llm(query: str, context: str, case_context: Optional[st
 
 
 def _generate_fallback_answer(query: str, chunks: list, case_context: Optional[str] = None) -> str:
-    """Rule-based answer generation when all LLMs are unavailable."""
-    if not chunks:
-        return (
-            f"Your question about '{query}' relates to Indian law. "
-            "No relevant legal provisions were found in the current corpus. "
-            "Please consult a qualified lawyer for guidance on this matter."
-        )
+    """Rule-based comprehensive answer generation when all LLMs are unavailable."""
+    if not query.strip():
+        return "Please ask a specific legal question or describe the situation you need assistance with."
 
-    # Check if this query pertains to tenancy / rental deposit / painting
     q_lower = query.lower()
+
+    # Filter out sensitive/irrelevant criminal offenses unless explicitly mentioned in the query
+    filtered_chunks = []
+    for c in chunks:
+        sec = str(getattr(c, "section_number", "")).strip()
+        act = str(getattr(c, "act_name", "")).strip()
+        if "nyaya sanhita" in act.lower() or "bns" in act.lower():
+            if sec in {"63", "64", "65", "66"} and not any(k in q_lower for k in ["rape", "sexual"]):
+                continue
+            if sec in {"80", "85"} and not any(k in q_lower for k in ["dowry", "husband", "wife", "domestic", "marriage", "cruelty", "498a"]):
+                continue
+            if sec in {"100", "101", "103", "109"} and not any(k in q_lower for k in ["murder", "kill", "death"]):
+                continue
+        filtered_chunks.append(c)
+
+    if not filtered_chunks and chunks:
+        filtered_chunks = chunks
+
+    # Check intent categories
+    is_notice_draft = any(k in q_lower for k in ["draft", "notice", "demand notice", "legal notice", "send notice", "format", "write a notice", "letter"])
+    is_threat = any(k in q_lower for k in ["threat", "threaten", "harass", "intimidation", "abuse", "scared", "blackmail", "danger", "police", "fir", "extort"])
     is_tenancy = (
-        any("tenancy" in str(getattr(c, "domain", "")).lower() or "property" in str(getattr(c, "act_name", "")).lower() for c in chunks)
-        or "paint" in q_lower or "landlord" in q_lower or "deposit" in q_lower or "tenant" in q_lower or "rent" in q_lower
+        any("tenancy" in str(getattr(c, "domain", "")).lower() or "property" in str(getattr(c, "act_name", "")).lower() for c in filtered_chunks)
+        or any(k in q_lower for k in ["paint", "landlord", "deposit", "tenant", "rent", "lease", "eviction", "wear and tear"])
     )
+    is_cyber_banking = any(k in q_lower for k in ["bank", "unauthorized", "debited", "upi", "otp", "cyber", "fraud", "phishing"])
 
     parts = []
-    if is_tenancy and ("paint" in q_lower or "deposit" in q_lower or "repair" in q_lower):
+
+    # 1. NOTICE DRAFTING INTENT
+    if is_notice_draft:
         parts.append(
-            "### Legal Conclusion: Deductions for Repainting are Invalid under Indian Law\n\n"
-            "**No**, your landlord **cannot legally deduct** your security deposit to repaint the walls or repair normal wear and tear.\n\n"
+            "### Formal Legal Demand Notice Draft\n\n"
+            "Below is a legally grounded, formal demand notice prepared under Indian statutory provisions. You can customize the bracketed placeholders with your specific case details:\n\n"
+            "---\n\n"
+            "**LEGAL DEMAND NOTICE**\n"
+            "*(Sent via Registered Post with Acknowledgment Due [RPAD] & Email)*\n\n"
+            f"**Date:** [Date of Notice, e.g., {time.strftime('%d %B %Y')}]\n\n"
+            "**TO:**\n"
+            "[Opposite Party / Landlord / Counterparty Name]\n"
+            "[Full Residential / Office Address]\n"
+            "Phone: [Contact Number] | Email: [Email Address]\n\n"
+            "**FROM:**\n"
+            "[Your Full Name]\n"
+            "[Your Current Address]\n"
+            "Phone: [Your Contact Number] | Email: [Your Email Address]\n\n"
+            "**SUBJECT: FORMAL DEMAND NOTICE FOR UNCONDITIONAL REFUND OF RENTAL SECURITY DEPOSIT / SETTLEMENT OF LAWFUL DUES WITH ACCRUED INTEREST**\n\n"
+            "Dear Sir / Madam,\n\n"
+            "Under specific instructions and on my own behalf, I hereby issue this formal Legal Demand Notice regarding the premises situated at **[Complete Rental Property Address]**:\n\n"
+            "1. **Tenancy Background & Performance:**\n"
+            "   That I was a lawful tenant of the aforementioned premises pursuant to the Rental Agreement dated **[Date of Agreement]**, having paid a refundable security deposit of **₹[Deposit Amount]** in advance. I duly vacated the said premises on **[Date of Vacating]** and handed over peaceful, vacant possession after clearing all applicable monthly rents and utility dues.\n\n"
+            "2. **Unlawful Deduction / Withholding:**\n"
+            "   That despite handing over the premises in good order, you have unlawfully withheld the security deposit / made unauthorized deductions under the pretext of wall repainting and routine wear and tear. Under **Section 108(m) of the Transfer of Property Act, 1882**, a tenant is statutory bound to restore the property in good condition, *reasonable wear and tear excepted*. Normal weathering and wall paint fading constitute ordinary wear and tear, and routine painting is the statutory obligation of the landlord under **Section 15 of the Model Tenancy Act, 2021**.\n\n"
+            "3. **Statutory Violations & Unjust Enrichment:**\n"
+            "   Your failure to refund the security deposit violates **Section 13 of the Model Tenancy Act, 2021** and constitutes unlawful retention of money and unjust enrichment under **Sections 72, 73, and 74 of the Indian Contract Act, 1872**. Furthermore, this constitutes a gross deficiency in service and unfair trade practice under **Section 2(11) and Section 2(47) of the Consumer Protection Act, 2019**.\n\n"
+            "4. **Peremptory Demand:**\n"
+            "   I hereby formally demand that you refund the entire withheld security deposit sum of **₹[Amount Claimed]** to my bank account (Details: Bank: [Bank Name], Account No.: [A/c No], IFSC: [IFSC]) within **fifteen (15) days** from the receipt of this notice.\n\n"
+            "5. **Consequences of Non-Compliance:**\n"
+            "   Take note that if you fail to remit the said amount within the stipulated 15-day period, I shall be constrained to initiate formal legal proceedings against you before:\n"
+            "   - **The Rent Authority / Rent Court** under Section 21 of the Model Tenancy Act;\n"
+            "   - **The District Consumer Disputes Redressal Commission** (via e-Daakhil) for deficiency in service, claiming the full refund with **18% interest per annum**, compensation for mental harassment, and full litigation costs; and/or\n"
+            "   - **The Civil Court** for recovery of money and damages.\n\n"
+            "Yours faithfully,\n\n"
+            "*(Signature)*\n"
+            "**[Your Name]**\n\n"
+            "---\n\n"
+            "#### Instructions for Serving this Notice:\n"
+            "1. **Mode of Dispatch**: Print 2 copies, sign both, and send one via **Registered Post with Acknowledgment Due (RPAD)** or Speed Post. Keep the postal tracking receipt.\n"
+            "2. **Electronic Service**: Concurrently email a scanned PDF copy to the opposite party. Under **Sections 61 & 63 of the Bharatiya Sakshya Adhiniyam, 2023 (BSA)**, electronic transmission records and delivery reports are legally admissible as primary evidence.\n"
+            "3. **Preservation**: Retain the post office delivery confirmation slip as conclusive proof of service."
+        )
+
+    # 2. THREAT / INTIMIDATION / HARASSMENT INTENT
+    elif is_threat:
+        parts.append(
+            "### Legal Advisory: Immediate Action Protocol Against Threats & Harassment\n\n"
+            "Threats of physical harm, property damage, extortion, or intimidation are **serious criminal offenses** under Indian law. You have clear, enforceable statutory protections:\n\n"
+            "#### 1. Immediate Safety & Emergency Protocol:\n"
+            "• **Emergency Police Response**: If you face imminent danger or trespassing, immediately call **112** (National Emergency Response System). Request a police patrol unit at your location.\n"
+            "• **Avoid Direct Confrontation**: Do not engage in retaliatory arguments. Lock all access points and ensure conversations occur only in public or in the presence of neutral witnesses.\n\n"
+            "#### 2. Evidence Preservation under Bharatiya Sakshya Adhiniyam, 2023 (BSA):\n"
+            "• **Electronic Evidence (BSA Sections 61 & 63)**: Immediately preserve all threatening phone call recordings, WhatsApp messages, voicemails, emails, and CCTV video clips in their raw, original format without editing.\n"
+            "• **Contemporaneous Incident Log**: Record the exact date, time, location, exact abusive/threatening words spoken, phone numbers used, and names of any eyewitnesses.\n\n"
+            "#### 3. Criminal Remedies under Bharatiya Nyaya Sanhita, 2023 (BNS) & BNSS:\n"
+            "• **Section 351 BNS — Criminal Intimidation** *(formerly IPC Section 503/506)*: Whoever threatens another with injury to their person, reputation, or property commits criminal intimidation. If the threat is to cause death, grievous hurt, or destruction of property, it is punishable with **imprisonment up to 7 years**, fine, or both.\n"
+            "• **Section 352 & 353 BNS**: Intentional insult with intent to provoke breach of the peace, and criminal force or assault.\n"
+            "• **Filing a Formal Complaint / FIR under Section 173 BNSS** *(formerly CrPC Section 154)*: Submit a signed written complaint to the Station House Officer (SHO) of the local police station detailing the facts, attaching printouts/transcripts of messages. Obtain an official acknowledgment or FIR number.\n"
+            "• **Escalation if Police Refuse to Act**: Under **Section 175(3) BNSS** *(formerly CrPC 154(3))*, send the complaint in writing by registered post to the **Superintendent of Police (SP)**. If still unresolved, file a petition before the Judicial Magistrate under **Section 175(4) & 223 BNSS**.\n\n"
+            "#### 4. Civil Protective Injunction:\n"
+            "• File an urgent application under **Order XXXIX Rules 1 & 2 of the Code of Civil Procedure (CPC)** before the competent Civil Court for a **Temporary Prohibitory Injunction** restraining the counterparty from entering the premises, intimidating you, or interfering with your peaceful possession."
+        )
+
+    # 3. TENANCY DISPUTE / DEPOSIT / PAINTING
+    elif is_tenancy and any(k in q_lower for k in ["paint", "deposit", "repair", "deduct", "wear", "withhold", "refund", "return", "arrear"]):
+        parts.append(
+            "### Legal Position: Deductions for Repainting and Normal Wear & Tear are Unlawful\n\n"
+            "**No**, your landlord **cannot legally deduct** your security deposit for routine wall repainting or ordinary wear and tear under Indian law.\n\n"
             "#### 1. Statutory Rights & Legal Framework:\n"
-            "• **Transfer of Property Act, 1882 Section 108(m)**: Explicitly provides that a tenant is bound to restore the property in good condition, **'reasonable wear and tear excepted'**. Wall paint fading, minor scuffs, and normal weathering during occupancy are legally deemed ordinary wear and tear, not damage.\n"
-            "• **Model Tenancy Act, 2021 Section 15 & Second Schedule**: Routine internal and external whitewashing and repainting of walls is explicitly the **landlord's statutory obligation**, not the tenant's.\n"
-            "• **Model Tenancy Act, 2021 Section 13**: The landlord must refund the security deposit on vacating, deducting only agreed rent arrears or unpaid utility bills. Arbitrary or unilateral deductions are illegal.\n"
-            "• **Indian Contract Act, 1872 Section 73 & 74**: A landlord cannot forfeit or deduct security deposit amounts without proving actual, abnormal, and quantifiable damage caused by the tenant's breach.\n\n"
+            "• **Transfer of Property Act, 1882 Section 108(m)**: Explicitly provides that a tenant is bound to restore the property in good condition, **'reasonable wear and tear excepted'**. Wall paint fading, minor scuffs, and normal weathering during occupancy are legally deemed ordinary wear and tear, not tenant damage.\n"
+            "• **Model Tenancy Act, 2021 Section 15 & Second Schedule**: Routine internal and external whitewashing and repainting of walls is explicitly the **landlord's statutory obligation**, not the tenant's responsibility.\n"
+            "• **Model Tenancy Act, 2021 Section 13**: The landlord must refund the security deposit upon vacating, deducting only agreed rent arrears or unpaid utility bills. Arbitrary or unilateral deductions are illegal.\n"
+            "• **Indian Contract Act, 1872 Sections 73 & 74**: A landlord cannot forfeit or deduct security deposit amounts without proving actual, abnormal, and quantifiable damage caused by the tenant's breach.\n\n"
             "#### 2. Evidentiary Requirements (Burden of Proof on Landlord):\n"
-            "• The landlord must produce itemized contractor bills and photographic comparison (move-in vs move-out).\n"
+            "• The landlord carries the legal burden to produce itemized contractor bills and photographic comparison (move-in vs. move-out condition reports).\n"
             "• In the absence of proven structural or malicious damage, the deduction is legally invalid and amounts to unjust enrichment.\n\n"
-            "#### 3. Recommended Next Steps:\n"
-            "1. **Send a Formal Demand Notice**: Issue a written demand giving 7 to 15 days to refund the full security deposit, explicitly citing Section 108(m) of the Transfer of Property Act, 1882.\n"
+            "#### 3. Recommended Action Plan:\n"
+            "1. **Send a Formal Demand Notice**: Issue a written demand giving 15 days to refund the full security deposit, explicitly citing Section 108(m) of the Transfer of Property Act, 1882.\n"
             "2. **Approach the Rent Authority / Rent Court**: File a petition under Section 21 of the Model Tenancy Act for recovery of the withheld deposit with statutory interest.\n"
             "3. **File a Consumer Complaint**: Under Section 2(11) of the Consumer Protection Act, 2019, withholding a deposit constitutes deficiency in service. You can file online at **edaakhil.nic.in** claiming the refund with 12–18% interest and compensation."
         )
+
+    # 4. CYBER FRAUD / BANKING DISPUTE
+    elif is_cyber_banking:
+        parts.append(
+            "### Legal Advisory: Recourse for Unauthorized Transactions & Banking Fraud\n\n"
+            "Under Indian banking regulations and cybersecurity laws, customers have strong statutory protections against unauthorized debits:\n\n"
+            "#### 1. RBI Zero Liability Framework (Circular DBR.No.Leg.BC.78/09.07.005/2017-18):\n"
+            "• **Zero Liability**: If an unauthorized transaction occurs due to contributory fraud/negligence/deficiency on the part of the bank, or third-party breach where the customer notifies the bank within **3 working days**, the customer has **zero liability**.\n"
+            "• **Mandatory Shadow Credit**: The bank is mandated to credit the disputed amount back to the customer's account within **10 working days** from notification, pending resolution.\n"
+            "• **Limited Liability**: If reported between 4 to 7 working days, liability is capped by RBI transaction slabs (₹5,000 to ₹25,000 max depending on account type).\n\n"
+            "#### 2. Statutory Provisions:\n"
+            "• **Information Technology Act, 2000 Section 43A, 66C & 66D**: Provides civil compensation for failure to protect sensitive personal data and criminal penalties for identity theft and cheating by personation.\n"
+            "• **Consumer Protection Act, 2019 Section 2(11)**: Failure of a bank to maintain secure payment gateways and reverse fraudulent charges constitutes deficiency in banking service.\n\n"
+            "#### 3. Immediate Action Plan:\n"
+            "1. **Notify Bank & Block Account/Card Immediately**: Obtain a written complaint reference number and dispute acknowledgment.\n"
+            "2. **File National Cyber Crime Complaint**: Call **1930** immediately to freeze transited funds and register a complaint at **cybercrime.gov.in**.\n"
+            "3. **Escalate to RBI Ombudsman**: If the bank fails to resolve within 30 days, file an online complaint at the RBI CMS portal (**cms.rbi.org.in**)."
+        )
+
+    # 5. GENERAL COMPREHENSIVE LEGAL ANALYSIS
     else:
-        parts.append(f"Based on retrieved Indian legal provisions for your question about '{query}':\n")
-        for i, chunk in enumerate(chunks[:5], 1):
-            act = getattr(chunk, "act_name", "")
-            section_num = getattr(chunk, "section_number", "")
-            section_title = getattr(chunk, "section_title", "")
-            text = getattr(chunk, "chunk_text", "")[:500]
-            if act and section_num:
-                parts.append(f"{i}. **{act} Section {section_num} — {section_title}**\n{text}\n")
+        parts.append(
+            f"### Legal Analysis & Rights Overview for '{query}'\n\n"
+            "#### 1. Summary of Legal Position & Rights:\n"
+            f"Under Indian law, the matter regarding **'{query}'** is governed by established statutory principles and judicial standards. "
+            "Parties have enforceable rights to demand legal compliance, fair treatment, and appropriate statutory remedies before competent forums.\n\n"
+            "#### 2. Applicable Statutory Framework:\n"
+        )
+        if filtered_chunks:
+            for i, chunk in enumerate(filtered_chunks[:4], 1):
+                act = getattr(chunk, "act_name", "Statutory Law")
+                sec = getattr(chunk, "section_number", "")
+                title = getattr(chunk, "section_title", "")
+                txt = getattr(chunk, "chunk_text", "").strip()[:350]
+                sec_str = f"Section {sec} — " if sec else ""
+                parts.append(f"• **{act} {sec_str}{title}**:\n  {txt}\n")
+        else:
+            parts.append(
+                "• Statutory provisions governing rights, obligations, and dispute resolution apply based on the specific legal domain and evidence produced.\n"
+            )
+
+        parts.append(
+            "#### 3. Evidentiary Standards & Burden of Proof:\n"
+            "• Under the **Bharatiya Sakshya Adhiniyam, 2023 (BSA)**, claims must be supported by admissible primary or secondary evidence.\n"
+            "• Electronic records (emails, communications, payment receipts) are governed under **Sections 61 & 63 BSA**, requiring proper integrity preservation.\n"
+            "• The burden of proof lies on the party asserting an unlawful act, breach of agreement, or financial liability.\n\n"
+            "#### 4. Recommended Action & Escalation Roadmap:\n"
+            "1. **Document Preservation**: Consolidate all written agreements, payment proofs, communications, and notices.\n"
+            "2. **Issue Formal Notice**: Send a written demand/representation setting out facts, applicable legal provisions, and a specific deadline for compliance (typically 15 days).\n"
+            "3. **Approach the Appropriate Redressal Forum**: Depending on the subject matter, approach the competent authority (e.g. Rent Authority, Consumer Commission, Civil Court, or Police/Magistrate for criminal offenses)."
+        )
 
     parts.append(
-        "\n*Note: This constitutes statutory legal information based on official Indian statutes. "
-        "Please consult a qualified advocate for formal court representation.*"
+        "\n---\n*Note: This constitutes legal informational analysis grounded in official Indian statutes. "
+        "For formal court representation or legal proceedings, please consult an enrolled advocate.*"
     )
     return "\n".join(parts)
 

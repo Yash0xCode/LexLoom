@@ -92,13 +92,39 @@ class OllamaClient:
     # ---- model management -------------------------------------------------
 
     def is_available(self) -> bool:
-        """Return True if Ollama daemon is reachable."""
+        """Return True if Ollama daemon is reachable. Auto-starts daemon if not running."""
         try:
             url = f"{self.base_url}/api/tags"
-            with urllib.request.urlopen(url, timeout=5) as resp:
+            with urllib.request.urlopen(url, timeout=3) as resp:
                 _ = resp.read()
                 return True
         except Exception:
+            # Attempt to auto-start local Ollama binary on Windows
+            try:
+                import shutil
+                import subprocess
+                candidates = [
+                    shutil.which("ollama"),
+                    os.path.expandvars(r"%LOCALAPPDATA%\Programs\Ollama\ollama.exe"),
+                    r"C:\Users\shikh\AppData\Local\Programs\Ollama\ollama.exe",
+                ]
+                ollama_bin = next((c for c in candidates if c and os.path.exists(c)), None)
+                if ollama_bin:
+                    logger.info("Auto-starting local Ollama daemon from %s ...", ollama_bin)
+                    creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) | getattr(subprocess, "DETACHED_PROCESS", 0x00000008)
+                    subprocess.Popen(
+                        [ollama_bin, "serve"],
+                        creationflags=creationflags,
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                    )
+                    time.sleep(2.0)
+                    url = f"{self.base_url}/api/tags"
+                    with urllib.request.urlopen(url, timeout=3) as resp:
+                        _ = resp.read()
+                        return True
+            except Exception as start_err:
+                logger.debug("Ollama auto-start failed: %s", start_err)
             return False
 
     def list_models(self) -> List[str]:
