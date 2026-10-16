@@ -38,6 +38,7 @@ class Settings(BaseSettings):
     OLLAMA_PRIMARY_MODEL: str = os.getenv("OLLAMA_PRIMARY_MODEL", "qwen2.5:3b")
     OLLAMA_FALLBACK_MODEL: str = os.getenv("OLLAMA_FALLBACK_MODEL", "qwen2.5:7b-instruct")
     OLLAMA_TIMEOUT_SECONDS: int = int(os.getenv("OLLAMA_TIMEOUT_SECONDS", "180"))
+    RAG_STARTUP_WARMUP: bool = os.getenv("RAG_STARTUP_WARMUP", "false").lower() == "true"
     # Backward compat
     OLLAMA_DEFAULT_MODEL: str = os.getenv("OLLAMA_DEFAULT_MODEL", "qwen2.5:3b")
 

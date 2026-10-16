@@ -376,7 +376,10 @@ class HybridRetriever:
                 title=hit.payload.get("title", ""),
                 chunk_text=hit.chunk_text,
                 act_name="Case Evidence",
-                section_number=str(hit.payload.get("chunk_index", "")),
+                # Evidence citations refer to source pages, not internal chunk IDs.
+                section_number=str(
+                    hit.payload.get("page_number", hit.payload.get("section_number", ""))
+                ),
                 section_title=hit.payload.get("file_name", ""),
                 chapter="",
                 domain="case_evidence",

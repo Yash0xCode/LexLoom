@@ -4,6 +4,8 @@ AI-Powered Legal Rights Assistant for Indian Citizens.
 """
 
 import logging
+import threading
+import time
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, status
@@ -15,6 +17,59 @@ from app.api.v1.router import router as v1_router
 from app.db.init_db import init_db
 
 logger = logging.getLogger("lexloom")
+_warmup_lock = threading.Lock()
+_warmup_started = False
+
+
+def _warm_local_models() -> None:
+    """Warm local embedding and chat models without holding up API startup."""
+    try:
+        from app.ai.rag.embedder import get_embedding
+
+        started = time.monotonic()
+        get_embedding("LexLoom local model startup warm-up")
+        logger.info("Embedding warm-up completed in %.2fs", time.monotonic() - started)
+    except Exception as exc:
+        logger.warning("Embedding warm-up skipped or failed; API remains available: %s", exc)
+
+    try:
+        from app.ai.llm.ollama_client import get_ollama_client
+
+        client = get_ollama_client()
+        if not client.is_available():
+            logger.warning("Ollama warm-up skipped: service is unavailable")
+            return
+        started = time.monotonic()
+        result = client.chat(
+            [{"role": "user", "content": "Reply with one word: ready"}],
+            temperature=0,
+            max_tokens=1,
+        )
+        logger.info(
+            "Ollama warm-up completed with %s in %.2fs",
+            result.get("model", settings.OLLAMA_PRIMARY_MODEL),
+            time.monotonic() - started,
+        )
+    except Exception as exc:
+        logger.warning("Ollama warm-up skipped or failed; API remains available: %s", exc)
+
+
+def _start_local_model_warmup() -> None:
+    """Schedule at most one non-blocking warm-up per backend process."""
+    global _warmup_started
+    with _warmup_lock:
+        if _warmup_started:
+            return
+        thread = threading.Thread(
+            target=_warm_local_models,
+            name="lexloom-local-model-warmup",
+            daemon=True,
+        )
+        try:
+            thread.start()
+            _warmup_started = True
+        except Exception as exc:
+            logger.warning("Could not start local model warm-up; API remains available: %s", exc)
 
 
 @asynccontextmanager
@@ -36,6 +91,10 @@ async def lifespan(app: FastAPI):
             logger.info("BM25 index not yet built — run scripts/ingest_corpus.py to build it")
     except Exception as e:
         logger.warning("BM25 startup load failed: %s", e)
+
+    # Optional model warm-up runs in a daemon thread and never blocks readiness.
+    if settings.RAG_STARTUP_WARMUP:
+        _start_local_model_warmup()
 
     yield
     # --- Shutdown ---
@@ -142,10 +201,10 @@ def health_check():
 
     # 4. Embedding model
     try:
-        from app.ai.rag.embedder import is_embedding_model_ready, _get_sentence_transformer
-        st_model = _get_sentence_transformer()
+        from app.ai.rag.embedder import get_embedding_model_status
         health["dependencies"]["embedder"] = {
-            "status": "ok" if st_model is not None else "unavailable",
+            # Health probes should not trigger multi-hundred-MB model downloads.
+            "status": get_embedding_model_status(),
             "model": settings.EMBEDDING_MODEL,
             "dimensions": settings.EMBEDDING_DIMENSIONS,
         }

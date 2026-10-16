@@ -8,6 +8,7 @@ import re
 import hashlib
 import logging
 import shutil
+from functools import lru_cache
 from typing import List, Dict, Any, Tuple
 from pathlib import Path
 
@@ -31,6 +32,41 @@ try:
         pytesseract.pytesseract.tesseract_cmd = tesseract_command
 except ImportError:
     HAS_TESSERACT = False
+
+
+@lru_cache(maxsize=1)
+def _ocr_languages() -> str:
+    """Use Hindi with English when the local Tesseract language data supports it."""
+    requested = os.getenv("TESSERACT_LANG", "").strip()
+    if not HAS_TESSERACT:
+        return requested or "eng"
+    try:
+        installed = set(pytesseract.get_languages(config=""))
+    except Exception as exc:
+        logger.warning("Could not inspect Tesseract language packs: %s", exc)
+        return requested or "eng"
+
+    if requested:
+        languages = [language.strip() for language in requested.split("+") if language.strip()]
+        available = [language for language in languages if language in installed]
+        missing = [language for language in languages if language not in installed]
+        if missing:
+            logger.warning(
+                "Tesseract language pack(s) unavailable: %s%s",
+                ", ".join(missing),
+                "; falling back to English" if "eng" in installed and "eng" not in available else "",
+            )
+        if available:
+            return "+".join(available)
+        if "eng" in installed:
+            return "eng"
+        if installed:
+            fallback = sorted(installed)[0]
+            logger.warning("English Tesseract data unavailable; falling back to %s", fallback)
+            return fallback
+        return requested
+
+    return "hin+eng" if {"hin", "eng"}.issubset(installed) else "eng"
 
 from app.core.config import settings
 
@@ -101,9 +137,11 @@ def extract_text_from_pdf(file_path: str) -> Tuple[str, int, List[Dict[str, Any]
         # OCR Fallback Check: If page text is very sparse (< 15 words) and Tesseract is available
         if len(clean_p_text.split()) < 15 and HAS_TESSERACT:
             try:
-                pix = page.get_pixmap()
+                # Render at OCR-friendly resolution; the 72 dpi default often
+                # makes small scanned text unreadable to Tesseract.
+                pix = page.get_pixmap(dpi=200)
                 img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
-                ocr_text = pytesseract.image_to_string(img)
+                ocr_text = pytesseract.image_to_string(img, lang=_ocr_languages())
                 clean_ocr = clean_extracted_text(ocr_text)
                 if len(clean_ocr.split()) > len(clean_p_text.split()):
                     clean_p_text = clean_ocr
@@ -128,7 +166,7 @@ def extract_text_from_image(file_path: str) -> Tuple[str, int, List[Dict[str, An
 
     try:
         img = Image.open(file_path)
-        raw_text = pytesseract.image_to_string(img)
+        raw_text = pytesseract.image_to_string(img, lang=_ocr_languages())
         clean_text = clean_extracted_text(raw_text)
         return clean_text, 1, [{"page": 1, "text": clean_text}]
     except Exception as e:
@@ -251,6 +289,7 @@ def index_evidence_chunks(
     case_id: str,
     user_id: str,
     evidence_id: str,
+    file_name: str = "",
 ) -> int:
     """Embed processed evidence with BGE and index it in the private Qdrant collection."""
     if not chunks:
@@ -262,17 +301,19 @@ def index_evidence_chunks(
         {
             "chunk_id": f"evidence:{evidence_id}:{chunk.get('chunk_index', index)}",
             "chunk_text": chunk.get("text", ""),
-            "title": f"Evidence {evidence_id} page {chunk.get('page_number', 1)}",
+            "title": f"{file_name or f'Evidence {evidence_id}'} — page {chunk.get('page_number', 1)}",
             "act_name": "Case Evidence",
             "section_number": str(chunk.get("page_number", 1)),
             "section_title": "Uploaded case evidence",
             "domain": "case_evidence",
             "jurisdiction": "India",
             "source_url": "",
+            "file_name": file_name,
             "metadata": {
                 "origin": "case_upload",
                 "page_number": chunk.get("page_number", 1),
                 "evidence_id": evidence_id,
+                "file_name": file_name,
             },
         }
         for index, chunk in enumerate(chunks)

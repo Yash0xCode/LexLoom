@@ -15,30 +15,40 @@ from app.core.config import settings
 logger = logging.getLogger("lexloom.db")
 
 db_url = settings.DATABASE_URL
-engine = None
 
-if db_url and "postgresql" in db_url:
-    try:
-        test_engine = create_engine(
-            db_url,
-            echo=settings.DEBUG,
-            pool_pre_ping=True,
-            connect_args={"connect_timeout": 3}
-        )
-        with test_engine.connect() as conn:
-            pass
-        engine = test_engine
-    except Exception as e:
-        logger.warning("Remote PostgreSQL connection failed (%s). Falling back to local SQLite.", e)
-        engine = None
 
-if engine is None:
-    sqlite_url = "sqlite:///./lexloom.db"
-    engine = create_engine(
+def create_database_engine(database_url: str | None):
+    """Use the configured database URL; fall back to local SQLite only on DB failure."""
+    if database_url and "postgresql" in database_url:
+        try:
+            configured_engine = create_engine(
+                database_url,
+                echo=settings.DEBUG,
+                pool_pre_ping=True,
+                connect_args={"connect_timeout": 3},
+            )
+            with configured_engine.connect():
+                pass
+            return configured_engine
+        except Exception as exc:
+            logger.warning(
+                "Remote PostgreSQL connection failed (%s). Falling back to local SQLite.",
+                exc,
+            )
+
+    if database_url and database_url.startswith("sqlite:"):
+        sqlite_url = database_url
+    else:
+        sqlite_url = "sqlite:///./lexloom.db"
+
+    return create_engine(
         sqlite_url,
         echo=settings.DEBUG,
         connect_args={"check_same_thread": False},
     )
+
+
+engine = create_database_engine(db_url)
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 

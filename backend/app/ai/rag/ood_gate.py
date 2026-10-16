@@ -34,7 +34,7 @@ _NON_LEGAL_PATTERNS = [
     # Programming (unless context is IT law)
     r"\b(python code|javascript|how to code|programming tutorial|debug my code)\b",
     # Food/recipes
-    r"\b(recipe for|how to cook|best restaurant|food review)\b",
+    r"\b(?:recipe for|how to cook|how (?:do i|to) (?:bake|cook|prepare)|best restaurant|food review)\b",
     # Non-legal personal questions
     r"\b(what is your name|who are you|tell me a joke|write a poem)\b",
 ]
@@ -61,6 +61,12 @@ _LEGAL_KEYWORDS = frozenset({
     "fundamental rights", "article", "amendment", "ordinance", "gazette",
     "lok adalat", "mediation", "arbitration", "dlsa", "nalsa",
 })
+_LEGAL_KEYWORD_RE = re.compile(
+    r"(?<!\w)(?:" + "|".join(
+        re.escape(keyword) for keyword in sorted(_LEGAL_KEYWORDS, key=len, reverse=True)
+    ) + r")(?!\w)",
+    re.IGNORECASE,
+)
 
 
 # ---- OOD gate function ----------------------------------------------------
@@ -68,9 +74,18 @@ _LEGAL_KEYWORDS = frozenset({
 def is_legal_query(query: str) -> bool:
     """
     Return True if query should be processed by LexLoom assistant.
-    Permissive mode: allows queries through so the LLM can provide a helpful answer.
+
+    Reject only empty prompts and clear, explicitly-patterned non-legal requests.
+    Queries that mention a legal topic are always passed through, and otherwise
+    ambiguous prompts remain permissive to avoid blocking real legal questions.
     """
-    return bool(query and query.strip())
+    if not query or not query.strip():
+        return False
+
+    normalized = re.sub(r"\s+", " ", query).strip()
+    if _LEGAL_KEYWORD_RE.search(normalized):
+        return True
+    return _NON_LEGAL_RE.search(normalized) is None
 
 
 def is_out_of_domain_by_retrieval(

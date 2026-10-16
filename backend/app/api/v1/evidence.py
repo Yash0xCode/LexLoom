@@ -145,6 +145,7 @@ async def upload_evidence(
             case_id=case_id,
             user_id=str(user.id),
             evidence_id=str(evidence.id),
+            file_name=safe_name,
         )
         evidence.metadata_json = {
             "rag_index_status": "indexed",

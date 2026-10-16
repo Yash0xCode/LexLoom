@@ -50,6 +50,10 @@ from app.ai.config import (
 logger = logging.getLogger("lexloom.ai.llm")
 
 
+class OllamaModelUnavailableError(RuntimeError):
+    """A configured Ollama model is missing or the local daemon is unreachable."""
+
+
 # ---------------------------------------------------------------------------
 # Cost estimation table (USD per 1K tokens) — update as pricing changes
 # ---------------------------------------------------------------------------
@@ -202,7 +206,9 @@ class LLMClient:
     ) -> None:
         self.primary_model = primary_model
         self.fallback_model = fallback_model
-        self.provider = provider
+        # Older local configurations use "gemini" while the provider
+        # implementation is named "google". Keep those configurations working.
+        self.provider = "google" if provider.casefold() == "gemini" else provider.casefold()
         self.temperature = temperature
         self.max_output_tokens = max_output_tokens
         self.timeout = timeout
@@ -287,7 +293,8 @@ class LLMClient:
             "top_p": TOP_P,
         }
         if response_format:
-            kwargs["response_format"] = response_format
+            # Ollama schemas are not part of OpenAI's JSON mode payload.
+            kwargs["response_format"] = {"type": "json_object"}
 
         response = await asyncio.wait_for(
             client.chat.completions.create(**kwargs),
@@ -393,7 +400,7 @@ class LLMClient:
         }
         # JSON mode hint for structured output
         if response_format and response_format.get("type") == "json_object":
-            payload["format"] = "json"
+            payload["format"] = response_format.get("schema") or "json"
 
         data = _json.dumps(payload).encode("utf-8")
         req = urllib.request.Request(
@@ -404,8 +411,22 @@ class LLMClient:
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as resp:
                 body = _json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            body = e.read().decode("utf-8", errors="replace").strip()
+            if e.code == 404 and "model" in body.casefold() and "not found" in body.casefold():
+                raise OllamaModelUnavailableError(
+                    f"Ollama model '{model}' is not installed at {settings.OLLAMA_BASE_URL}. "
+                    f"Install it with `ollama pull {model}` or select an installed model "
+                    "using OLLAMA_PRIMARY_MODEL/PRIMARY_LLM_MODEL. Ollama said: "
+                    f"{body}"
+                ) from e
+            raise RuntimeError(f"Ollama HTTP {e.code} at {settings.OLLAMA_BASE_URL}: {body}") from e
         except urllib.error.URLError as e:
-            raise ConnectionError(f"Ollama unavailable at {settings.OLLAMA_BASE_URL}: {e}") from e
+            raise OllamaModelUnavailableError(
+                f"Cannot reach the Ollama service at {settings.OLLAMA_BASE_URL}. "
+                "Start Ollama, confirm the service URL, and retry. "
+                f"Connection detail: {e.reason}"
+            ) from e
 
         content = body.get("message", {}).get("content", "").strip()
         eval_count = body.get("eval_count", 0)
@@ -450,7 +471,8 @@ class LLMClient:
         prompt_version = PROMPT_VERSIONS.get(step) if step else None
         last_error: Optional[Exception] = None
 
-        # Try primary model with retries
+        # A missing primary model is permanent for this attempt, so go directly
+        # to the configured fallback instead of repeating the same 404.
         for attempt in range(self.max_retries):
             try:
                 start = time.monotonic()
@@ -494,6 +516,13 @@ class LLMClient:
                     "call_log": call_log,
                 }
 
+            except OllamaModelUnavailableError as e:
+                last_error = e
+                logger.warning(
+                    "ollama_model_unavailable",
+                    extra={"model": self.primary_model, "error": str(e)},
+                )
+                break
             except asyncio.TimeoutError:
                 last_error = asyncio.TimeoutError(
                     f"LLM timeout after {self.timeout}s (attempt {attempt + 1})"
@@ -575,7 +604,13 @@ class LLMClient:
                 }
 
             except Exception as fallback_error:
-                last_error = fallback_error
+                if last_error is not None:
+                    last_error = RuntimeError(
+                        f"Primary model '{self.primary_model}' failed: {last_error}; "
+                        f"fallback model '{self.fallback_model}' failed: {fallback_error}"
+                    )
+                else:
+                    last_error = fallback_error
                 logger.error(
                     "llm_fallback_failed",
                     extra={
@@ -600,7 +635,8 @@ class LLMClient:
             extra=call_log.to_dict(),
         )
 
-        raise RuntimeError(
+        error_type = OllamaModelUnavailableError if self.provider == "ollama" else RuntimeError
+        raise error_type(
             f"LLM call failed after {self.max_retries} retries + fallback: "
             f"{last_error}"
         )
@@ -620,7 +656,10 @@ class LLMClient:
         Returns dict with keys: parsed, raw_content, call_log
         Raises RuntimeError if LLM unavailable or JSON parsing fails after retry.
         """
-        response_format = {"type": "json_object"}
+        response_format = {
+            "type": "json_object",
+            "schema": response_model.model_json_schema(),
+        }
 
         result = await self.complete(
             messages=messages,

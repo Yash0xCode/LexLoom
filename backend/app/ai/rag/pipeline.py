@@ -83,6 +83,12 @@ STRICT ACCURACY & QUALITY RULES:
 4. Conclude with a reminder to consult a qualified advocate for case-specific legal representation.
 """
 
+_NO_SOURCES_RESPONSE = (
+    "I could not find a relevant, verifiable legal source in LexLoom's current corpus for this "
+    "question, so I cannot provide a grounded legal answer yet. Try adding jurisdiction or case "
+    "details, or consult a qualified legal professional."
+)
+
 
 def _format_context(chunks: list, max_chunks: int = 5) -> str:
     """Format retrieved chunks into a numbered citation list for LLM context."""
@@ -132,8 +138,6 @@ def _generate_with_ollama(query: str, context: str) -> Optional[str]:
     try:
         from app.ai.llm.ollama_client import get_ollama_client
         client = get_ollama_client()
-        if not client.is_available():
-            return None
 
         has_context = bool(context and context.strip() and "No relevant legal provisions retrieved" not in context)
         if has_context:
@@ -392,6 +396,22 @@ def run_rag_pipeline(
 
     # ---- 7. Trim to final_k ------------------------------------------------
     final_chunks = retrieved_chunks[: settings.RETRIEVAL_FINAL_K]
+
+    if not final_chunks:
+        latency_ms = int((time.monotonic() - start_time) * 1000)
+        return LegalSearchResponse(
+            query=query,
+            answer=_NO_SOURCES_RESPONSE,
+            confidence="low",
+            in_corpus=False,
+            ood=False,
+            query_rewritten=rewritten,
+            rewritten_query=normalized_query if rewritten else "",
+            retrieval_mode=mode,
+            latency_ms=latency_ms,
+            grounding_status="needs_repair",
+            grounding_warnings=["No legal corpus sources were retrieved; generation was skipped."],
+        )
 
     # ---- 8. Context construction -------------------------------------------
     context = _format_context(final_chunks)
@@ -678,6 +698,15 @@ def _graph_ood_node(state: RAGGraphState) -> RAGGraphState:
 
 def _graph_generate_node(state: RAGGraphState) -> RAGGraphState:
     chunks = state.get("retrieved", [])
+    if not chunks:
+        return {
+            "answer": _NO_SOURCES_RESPONSE,
+            "citations": [],
+            "trace_notes": [
+                *state.get("trace_notes", []),
+                "generator: skipped (no retrieved legal sources)",
+            ],
+        }
     context = _format_context(chunks)
     answer = _generate_with_ollama(state["query"], context)
     if not answer:
@@ -703,6 +732,20 @@ def _graph_validate_citations(state: RAGGraphState) -> RAGGraphState:
         state.get("citations", []),
         state.get("retrieved", []),
     )
+    if not state.get("retrieved"):
+        return {
+            "citation_valid": summary.valid,
+            "invalid_citations": [],
+            "citation_validation": summary.to_dict(),
+            "grounding_status": "needs_repair",
+            "grounding_warnings": [
+                "No legal corpus sources were retrieved; generation was skipped."
+            ],
+            "trace_notes": [
+                *state.get("trace_notes", []),
+                "citation_validator: no sources",
+            ],
+        }
     invalid = [item.citation for item in summary.items if not item.valid]
     return {
         "citation_valid": summary.valid,

@@ -29,6 +29,35 @@ logger = logging.getLogger("lexloom.api.legal_search")
 router = APIRouter(prefix="/legal-search", tags=["Legal Search"])
 
 
+# Frontend categories are broader than the corpus's stored legal domains. Avoid
+# treating a UI slug as an exact corpus taxonomy (for example, "cyber" would
+# hide RBI banking-fraud passages tagged "consumer_protection").
+_UI_TOPIC_DOMAIN_FILTERS = {
+    "traffic": None,
+    "consumer": "consumer_protection",
+    "cyber": None,
+    "tenant": None,
+    "rights": None,
+    "workplace": None,
+}
+
+
+def _resolve_domain_filter(domain_filter: Optional[str]) -> tuple[Optional[str], Optional[str]]:
+    if not domain_filter:
+        return None, None
+    topic = domain_filter.strip().casefold()
+    if topic not in _UI_TOPIC_DOMAIN_FILTERS:
+        return domain_filter, None
+
+    resolved = _UI_TOPIC_DOMAIN_FILTERS[topic]
+    if resolved:
+        return resolved, None
+    return None, (
+        f"Topic '{topic}' does not map to one corpus domain; retrieval searched all "
+        "currently indexed legal sources to avoid hiding relevant provisions."
+    )
+
+
 # ---- Request / Response Schemas -------------------------------------------
 
 class LegalSearchRequest(BaseModel):
@@ -140,6 +169,79 @@ def legal_search(
         if not case:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Case not found")
 
+    domain_filter, topic_warning = _resolve_domain_filter(req.domain_filter)
+
+    # Retrieval-only requests must not enter the RAG graph: doing so would still
+    # run Ollama generation before the answer was overwritten below.
+    if not req.generate_answer:
+        started = time.monotonic()
+        try:
+            from app.ai.rag.hybrid_retriever import get_hybrid_retriever
+            from app.ai.rag.pipeline import _extract_citations
+
+            retriever = get_hybrid_retriever()
+            chunks = retriever.retrieve(
+                req.query,
+                top_k=req.top_k,
+                mode=req.mode,
+                domain_filter=domain_filter,
+            )
+            if req.include_case_evidence and req.case_id:
+                chunks = list(chunks) + retriever.retrieve_case_evidence(
+                    req.query,
+                    case_id=req.case_id,
+                    user_id=str(current_user.id),
+                    top_k=5,
+                )
+            chunks = chunks[:req.top_k]
+        except Exception as e:
+            logger.error("Retrieval-only legal search failed: %s", e, exc_info=True)
+            raise HTTPException(status_code=503, detail=f"Legal retrieval service error: {e}")
+
+        retrieval_results = [
+            {
+                "chunk_id": c.chunk_id,
+                "title": c.title,
+                "act_name": c.act_name,
+                "section_number": c.section_number,
+                "section_title": c.section_title,
+                "snippet": c.chunk_text[:300],
+                "rrf_score": c.rrf_score,
+                "dense_score": c.dense_score,
+                "sparse_score": c.sparse_score,
+            }
+            for c in chunks
+        ]
+        citations = [
+            CitationOut(
+                act=c.act,
+                section_number=c.section_number,
+                section_title=c.section_title,
+                relevance_snippet=c.relevance_snippet,
+                source_url=c.source_url,
+            )
+            for c in _extract_citations(chunks)
+        ]
+        return LegalSearchResponse(
+            query=req.query,
+            answer=_format_retrieval_only_answer(retrieval_results),
+            citations=citations,
+            sources=[RetrievedChunkOut(**item) for item in retrieval_results],
+            confidence="low" if not chunks else "medium" if len(chunks) < 3 else "high",
+            in_corpus=bool(chunks),
+            ood=not chunks,
+            query_rewritten=False,
+            rewritten_query="",
+            retrieval_mode=req.mode,
+            latency_ms=int((time.monotonic() - started) * 1000),
+            disclaimer=(
+                "This is statutory information for educational purposes, not legal advice. "
+                "Consult a qualified lawyer for your specific situation."
+            ),
+            grounding_status="needs_repair",
+            grounding_warnings=[topic_warning] if topic_warning else [],
+        )
+
     try:
         from app.ai.rag.pipeline import run_rag_pipeline
         result = run_rag_pipeline(
@@ -147,7 +249,7 @@ def legal_search(
             mode=req.mode,
             case_id=req.case_id,
             user_id=str(current_user.id) if req.case_id else None,
-            domain_filter=req.domain_filter,
+            domain_filter=domain_filter,
             top_k=req.top_k,
             include_case_evidence=req.include_case_evidence,
         )
@@ -158,11 +260,7 @@ def legal_search(
             detail=f"Legal search service error: {str(e)}",
         )
 
-    # If generate_answer=False, skip LLM generation and return retrieval only
-    if not req.generate_answer:
-        answer = _format_retrieval_only_answer(result.retrieval_results)
-    else:
-        answer = result.answer
+    answer = result.answer
 
     # Serialize citations
     citations = [
@@ -220,7 +318,11 @@ def legal_search(
         disclaimer=result.disclaimer,
         grounding_status=result.grounding_status,
         citation_validation=result.citation_validation,
-        grounding_warnings=result.grounding_warnings,
+        grounding_warnings=(
+            [*result.grounding_warnings, topic_warning]
+            if topic_warning
+            else result.grounding_warnings
+        ),
     )
 
 
@@ -241,6 +343,7 @@ def retrieve_only(
     Returns ranked legal provisions from the corpus.
     """
     start = time.monotonic()
+    domain, _topic_warning = _resolve_domain_filter(domain)
 
     sources = []
     try:

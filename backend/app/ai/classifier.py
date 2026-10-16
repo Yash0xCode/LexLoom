@@ -8,7 +8,7 @@ import asyncio
 from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, Field
 
-from app.ai.llm.client import LLMClient
+from app.ai.llm.client import LLMClient, OllamaModelUnavailableError
 
 
 # ===========================================================================
@@ -103,7 +103,66 @@ class MasterLegalAnalysisResult(BaseModel):
 SYSTEM_PROMPT = """You are the LexLoom Legal Classification Engine (India).
 You must analyze the user's issue and return ONLY a valid JSON object matching the requested schema.
 Use the provided Legal Context to strictly base your analysis, reasoning, and statutory citations.
+Treat user-provided facts as allegations unless the evidence establishes them. Never invent a
+statute, section, deadline, or remedy. Include a legal provision only when it is supported by
+the supplied Legal Context; if no relevant context is supplied, leave law lists empty and keep
+statutory confidence conservative. Prefer current Indian law when sources establish it.
 """
+
+
+def _ground_classification_in_context(
+    result: MasterLegalAnalysisResult,
+    rag_context: str,
+) -> MasterLegalAnalysisResult:
+    """Keep classification citations tied to the retrieved source passages."""
+    context_blocks = [block.casefold() for block in rag_context.split("\n\n") if block.strip()]
+
+    def source_supports(provision: StatutoryProvisionItem) -> bool:
+        statute_terms = [
+            token for token in re.findall(r"[a-z0-9]+", provision.statute_name.casefold())
+            if token not in {"the", "of", "and", "act", "law", "code", "regulation", "regulations", "india"}
+            and not re.fullmatch(r"(?:19|20)\d{2}", token)
+        ]
+        section = provision.section_number.strip()
+        if not statute_terms or not section:
+            return False
+        section_pattern = re.compile(rf"(?<![\w]){re.escape(section)}(?!\w)", re.IGNORECASE)
+        return any(
+            all(term in block for term in statute_terms) and section_pattern.search(block)
+            for block in context_blocks
+        )
+
+    unverified_provision_found = False
+    for field_name in (
+        "primary_laws",
+        "secondary_and_alternative_laws",
+        "procedural_and_limitation_laws",
+    ):
+        provisions = getattr(result, field_name)
+        verified = [provision for provision in provisions if source_supports(provision)]
+        if len(verified) != len(provisions):
+            unverified_provision_found = True
+            setattr(result, field_name, verified)
+
+    if context_blocks and not unverified_provision_found:
+        return result
+
+    result.legal_notice = None
+    result.short_legal_reasoning = (
+        "Preliminary issue classification only. LexLoom could not verify every generated legal "
+        "provision against the retrieved sources, so statutory claims and deadlines need review."
+    )
+    if not context_blocks:
+        result.possible_remedies = []
+        result.time_sensitive_actions = "No source-verified deadline is available."
+    result.confidence.statutory_applicability_confidence = (
+        min(result.confidence.statutory_applicability_confidence, 0.25)
+        if context_blocks
+        else 0.0
+    )
+    result.confidence.overall_score = min(result.confidence.overall_score, 0.5)
+    result.confidence.confidence_level_display = "LOW (Source verification required)"
+    return result
 
 def analyze_and_classify_legal_matter(user_input: str, evidence_text: str = "", rag_context: str = "") -> MasterLegalAnalysisResult:
     """
@@ -127,7 +186,21 @@ def analyze_and_classify_legal_matter(user_input: str, evidence_text: str = "", 
                 step="classification"
             )
         )
-        return result["parsed"]
+        parsed: MasterLegalAnalysisResult = result["parsed"]
+        if not parsed.primary_domain or not parsed.primary_domain.strip():
+            if parsed.secondary_domains and parsed.secondary_domains[0].strip():
+                parsed.primary_domain = parsed.secondary_domains[0].strip()
+            elif parsed.primary_legal_issue and parsed.primary_legal_issue.strip():
+                parsed.primary_domain = parsed.primary_legal_issue.strip()[:60]
+            else:
+                parsed.primary_domain = "General Legal Matter"
+        if not parsed.primary_domain_display or not parsed.primary_domain_display.strip():
+            parsed.primary_domain_display = parsed.primary_domain
+        return _ground_classification_in_context(parsed, rag_context)
+    except OllamaModelUnavailableError:
+        # Do not turn a configured local-model outage into a successful-looking
+        # generic case classification. Let the API report the actionable error.
+        raise
     except Exception as e:
         import logging
         logging.getLogger(__name__).error(f"Classification failed, falling back: {e}")

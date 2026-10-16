@@ -50,6 +50,13 @@ def init_db() -> None:
         ("cases", "created_at", "TIMESTAMP"),
         ("cases", "updated_at", "TIMESTAMP"),
         ("cases", "relevant_laws", "TEXT"),
+        # create_all does not evolve existing evidence tables.
+        ("evidence", "file_size", "BIGINT NOT NULL DEFAULT 0"),
+        ("evidence", "category", "VARCHAR(50) NOT NULL DEFAULT 'evidence'"),
+        ("evidence", "processing_status", "VARCHAR(50) NOT NULL DEFAULT 'UPLOADED'"),
+        ("evidence", "page_count", "INTEGER DEFAULT 1"),
+        ("evidence", "checksum", "VARCHAR(64)"),
+        ("evidence", "chunks_json", "JSON"),
     ]
     with engine.connect() as conn:
         for tbl, col, ctype in columns_to_add:

@@ -85,6 +85,31 @@ def test_create_case(client: TestClient, auth_headers: dict):
     assert "id" in data
     assert data["status"] in ("new", "ACTIVE")
 
+
+def test_ollama_failure_is_reported_without_creating_case(
+    client: TestClient, auth_headers: dict, monkeypatch
+):
+    from app.ai.llm.client import OllamaModelUnavailableError
+    from app.services import case_service
+
+    monkeypatch.setattr(case_service, "_get_rag_context", lambda **_kwargs: ("", []))
+
+    def fail_classification(**_kwargs):
+        raise OllamaModelUnavailableError(
+            "Ollama model 'qwen2.5:3b' is not installed; run ollama pull qwen2.5:3b"
+        )
+
+    monkeypatch.setattr(case_service, "analyze_and_classify_legal_matter", fail_classification)
+    response = client.post(
+        "/api/v1/cases",
+        headers=auth_headers,
+        json={"initial_issue": "My bank account was debited by UPI fraud."},
+    )
+
+    assert response.status_code == 503
+    assert "ollama pull qwen2.5:3b" in response.json()["detail"]
+    assert client.get("/api/v1/cases", headers=auth_headers).json() == []
+
 def test_list_cases(client: TestClient, auth_headers: dict):
     # Create two cases
     client.post("/api/v1/cases", headers=auth_headers, json={"initial_issue": "Case 1"})

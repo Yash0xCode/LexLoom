@@ -69,6 +69,19 @@ def _l2_normalize(vector: List[float]) -> List[float]:
     return [x / norm for x in vector]
 
 
+def _has_configured_dimension(vector: List[float], provider: str) -> bool:
+    """Prevent querying a Qdrant collection with a different embedding space."""
+    if len(vector) == settings.EMBEDDING_DIMENSIONS:
+        return True
+    logger.warning(
+        "Skipping %s embedding with %d dimensions; configured Qdrant collection expects %d",
+        provider,
+        len(vector),
+        settings.EMBEDDING_DIMENSIONS,
+    )
+    return False
+
+
 # ---- Ollama embed -----------------------------------------------------------
 
 def _get_embedding_via_ollama(text: str) -> Optional[List[float]]:
@@ -135,18 +148,20 @@ def get_embedding(text: str) -> List[float]:
                 show_progress_bar=False,
                 batch_size=1,
             )
-            return [float(x) for x in vec]
+            result = [float(x) for x in vec]
+            if _has_configured_dimension(result, "SentenceTransformers"):
+                return result
         except Exception as e:
             logger.warning("SentenceTransformer encode failed: %s", e)
 
     # 2. Ollama embed (fallback)
     vec = _get_embedding_via_ollama(text)
-    if vec:
+    if vec and _has_configured_dimension(vec, "Ollama"):
         return vec
 
     # 3. OpenAI (fallback)
     vec = _get_embedding_via_openai(text)
-    if vec:
+    if vec and _has_configured_dimension(vec, "OpenAI"):
         return vec
 
     raise RuntimeError(
@@ -176,7 +191,9 @@ def get_embeddings_batch(texts: List[str]) -> List[List[float]]:
                 show_progress_bar=len(texts) > 20,
                 batch_size=settings.EMBEDDING_BATCH_SIZE,
             )
-            return [[float(x) for x in v] for v in vecs]
+            result = [[float(x) for x in v] for v in vecs]
+            if all(_has_configured_dimension(vector, "SentenceTransformers") for vector in result):
+                return result
         except Exception as e:
             logger.warning("Batch SentenceTransformer encode failed: %s. Falling back.", e)
 
@@ -198,7 +215,9 @@ def get_chunk_embedding(text: str) -> List[float]:
                 show_progress_bar=False,
                 batch_size=1,
             )
-            return [float(x) for x in vec]
+            result = [float(x) for x in vec]
+            if _has_configured_dimension(result, "SentenceTransformers"):
+                return result
         except Exception as e:
             logger.warning("Chunk encode failed: %s", e)
 
@@ -231,3 +250,12 @@ def is_embedding_model_ready() -> bool:
         return True
     vec = _get_embedding_via_ollama("test")
     return vec is not None
+
+
+def get_embedding_model_status() -> str:
+    """Report cached model state without triggering model loading or downloads."""
+    if _MODEL is not None:
+        return "ok"
+    if _MODEL_LOAD_FAILED:
+        return "unavailable"
+    return "not_loaded"

@@ -122,15 +122,29 @@ class OllamaClient:
                 return True
         return False
 
-    def get_best_available_model(self) -> Optional[str]:
-        """Return primary model if available, then fallback, else None."""
+    def get_best_available_model(self, preferred_model: str = "") -> Optional[str]:
+        """Return preferred model if available, else primary/fallback or matching installed model."""
         models = self.list_models()
-        for candidate in [self.primary_model, self.fallback_model]:
+        if not models:
+            return None
+
+        candidates = [preferred_model, self.primary_model, self.fallback_model]
+        candidates = [c for c in candidates if c]
+
+        # 1. Exact match
+        for candidate in candidates:
+            if candidate in models:
+                return candidate
+
+        # 2. Family prefix match (e.g. candidate 'qwen2.5:7b-instruct' matches installed 'qwen2.5:3b')
+        for candidate in candidates:
             base = candidate.split(":")[0]
             for m in models:
                 if m == candidate or m.startswith(base):
-                    return candidate
-        return None
+                    return m
+
+        # 3. Fallback to any installed model
+        return models[0] if models else None
 
     # ---- chat completion --------------------------------------------------
 
@@ -151,7 +165,7 @@ class OllamaClient:
           - eval_count (int): output tokens used
           - latency_ms (int): wall-clock latency
         """
-        model = model or self.get_best_available_model() or self.primary_model
+        model = self.get_best_available_model(model) or model or self.primary_model
         payload = {
             "model": model,
             "messages": messages,
@@ -169,11 +183,12 @@ class OllamaClient:
             raise
         except RuntimeError as e:
             # Try fallback model
-            if model != self.fallback_model and self.fallback_model:
-                logger.warning("Primary model %s failed (%s). Trying fallback: %s", model, e, self.fallback_model)
-                payload["model"] = self.fallback_model
+            fallback = self.get_best_available_model(self.fallback_model) or self.fallback_model
+            if fallback and fallback != model:
+                logger.warning("Primary model %s failed (%s). Trying fallback: %s", model, e, fallback)
+                payload["model"] = fallback
                 resp = self._post("/api/chat", payload)
-                model = self.fallback_model
+                model = fallback
             else:
                 raise
 
@@ -195,7 +210,7 @@ class OllamaClient:
         max_tokens: int = 500,
     ) -> Generator[str, None, None]:
         """Streaming chat completion. Yields token chunks."""
-        model = model or self.get_best_available_model() or self.primary_model
+        model = self.get_best_available_model(model) or model or self.primary_model
         payload = {
             "model": model,
             "messages": messages,
@@ -217,7 +232,7 @@ class OllamaClient:
         system: str = "",
     ) -> Dict[str, Any]:
         """Simple single-turn generate (no history)."""
-        model = model or self.get_best_available_model() or self.primary_model
+        model = self.get_best_available_model(model) or model or self.primary_model
         payload: Dict[str, Any] = {
             "model": model,
             "prompt": prompt,

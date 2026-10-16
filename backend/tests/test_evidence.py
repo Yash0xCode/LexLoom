@@ -1,8 +1,10 @@
 import pytest
+from types import SimpleNamespace
 from unittest.mock import patch
 from fastapi.testclient import TestClient
 import pymupdf as fitz
 from app.ai.classifier import MasterLegalAnalysisResult, CalibratedConfidence, CalibratedPartyProfile
+from app.ai.rag.hybrid_retriever import HybridRetriever
 
 @pytest.fixture(autouse=True)
 def mock_classifier():
@@ -102,3 +104,41 @@ def test_upload_evidence(client: TestClient, auth_headers: dict, test_case_id: s
     assert "extracted_text" in data
     assert data["processing_status"] == "PROCESSED"
     assert "chunks_json" in data
+
+
+def test_case_evidence_retrieval_cites_source_page(monkeypatch):
+    hit = SimpleNamespace(
+        chunk_id="evidence:doc:3",
+        payload={"page_number": 7, "chunk_index": 3, "file_name": "order.pdf"},
+        chunk_text="Relevant order text",
+        score=0.9,
+    )
+    monkeypatch.setattr("app.ai.rag.embedder.get_embedding", lambda _query: [0.1])
+    monkeypatch.setattr(
+        "app.ai.rag.qdrant_store.get_qdrant_store",
+        lambda: SimpleNamespace(
+            search_case_evidence=lambda **kwargs: [hit]
+        ),
+    )
+
+    result = HybridRetriever().retrieve_case_evidence(
+        "What does the order say?", case_id="case-1", user_id="user-1"
+    )
+
+    assert result[0].section_number == "7"
+    assert result[0].section_title == "order.pdf"
+
+
+def test_requested_missing_ocr_language_falls_back_to_english(monkeypatch):
+    from app.services import document_processor
+
+    monkeypatch.setattr(document_processor, "HAS_TESSERACT", True)
+    monkeypatch.setattr(document_processor, "pytesseract", SimpleNamespace(
+        get_languages=lambda config="": ["eng", "osd"],
+    ), raising=False)
+    monkeypatch.setenv("TESSERACT_LANG", "hin+eng")
+    document_processor._ocr_languages.cache_clear()
+    try:
+        assert document_processor._ocr_languages() == "eng"
+    finally:
+        document_processor._ocr_languages.cache_clear()

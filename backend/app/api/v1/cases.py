@@ -45,6 +45,12 @@ def create_case(
 
         return case
     except Exception as e:
+        from app.ai.llm.client import OllamaModelUnavailableError
+        if isinstance(e, OllamaModelUnavailableError):
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=str(e),
+            ) from e
         import traceback
         traceback.print_exc()
         raise HTTPException(status_code=500, detail=f"Case creation failed: {str(e)}")
@@ -168,7 +174,16 @@ def classify_case(
             detail="Case has no description to classify",
         )
 
-    analysis = analyze_and_classify_legal_matter(text)
+    try:
+        analysis = analyze_and_classify_legal_matter(text)
+    except Exception as e:
+        from app.ai.llm.client import OllamaModelUnavailableError
+        if isinstance(e, OllamaModelUnavailableError):
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=str(e),
+            ) from e
+        raise
     case.domain = analysis.primary_domain
     case.issue = analysis.primary_legal_issue
     case.subcategory = analysis.subcategory

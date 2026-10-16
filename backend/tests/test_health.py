@@ -13,4 +13,5 @@ def test_health_check():
     data = response.json()
     assert data["status"] in {"ok", "degraded"}
     assert data["app"] == "LexLoom API"
-    assert data["dependencies"]["qdrant"]["legal_collection_points"] == 157
+    # The custom-changes corpus adds ten RBI/IT Act/consumer provisions.
+    assert data["dependencies"]["qdrant"]["legal_collection_points"] == 167
