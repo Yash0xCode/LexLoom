@@ -86,7 +86,7 @@ STRICT ACCURACY & QUALITY RULES:
 """
 
 
-def _format_context(chunks: list, max_chunks: int = 8) -> str:
+def _format_context(chunks: list, max_chunks: int = 4, max_chars: int = 600) -> str:
     """Format retrieved chunks into a numbered citation list for LLM context."""
     if not chunks:
         return "No relevant legal provisions retrieved."
@@ -105,7 +105,7 @@ def _format_context(chunks: list, max_chunks: int = 8) -> str:
                 header += f" Section {section_num}"
             if section_title:
                 header += f": {section_title}"
-        blocks.append(f"{header}\n{text[:1200]}")
+        blocks.append(f"{header}\n{text[:max_chars]}")
 
     return "\n\n".join(blocks)
 
@@ -169,7 +169,7 @@ def _generate_with_ollama(query: str, context: str, case_context: Optional[str] 
                 "content": "\n\n".join(prompt_sections),
             },
         ]
-        resp = client.chat(messages, temperature=0.1, max_tokens=1000)
+        resp = client.chat(messages, temperature=0.1, max_tokens=600)
         content = resp.get("content", "").strip()
         if content and len(content) > 30:
             return content

@@ -14,12 +14,12 @@ import type {
 
 export type { LegalSearchResponse };
 
-let activeBaseUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
+let activeBaseUrl = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api/v1";
 
 const candidateBases = [
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1",
-  "http://localhost:8000/api/v1",
+  process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api/v1",
   "http://127.0.0.1:8000/api/v1",
+  "http://localhost:8000/api/v1",
 ];
 
 // ── Generic Fetch Wrapper ───────────────────────────────────────────────────
@@ -92,7 +92,7 @@ export async function apiClient<T>(
         headers: requestHeaders,
         signal: options.signal || controller.signal,
       });
-      if (res.ok || (res.status >= 400 && res.status < 500)) {
+      if (res) {
         activeBaseUrl = base; // Cache the responsive base URL
         break;
       }
@@ -295,12 +295,9 @@ export async function sendChatMessageStream(
         },
         body: JSON.stringify({ message }),
       });
-      if (candidateRes.ok) {
+      if (candidateRes) {
         res = candidateRes;
         activeBaseUrl = base;
-        break;
-      } else if (candidateRes.status >= 400 && candidateRes.status < 500) {
-        res = candidateRes;
         break;
       }
     } catch (err) {

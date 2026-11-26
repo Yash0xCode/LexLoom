@@ -264,16 +264,63 @@ export default function CaseWorkspace({ params }: { params: Promise<{ caseId: st
 
     const userMsg = input.trim();
     setInput("");
-    setMessages((prev) => [...prev, { role: "user", text: userMsg }]);
+    setMessages((prev) => [
+      ...prev,
+      { role: "user", text: userMsg },
+      { role: "ai", text: "", citations: [] },
+    ]);
     setSending(true);
 
     try {
-      const res = await api.sendChatMessage(caseId, userMsg);
-      const replyText = res.reply || res.response || "Based on your case details, please refer to your Action Plan for immediate statutory next steps.";
-      setMessages((prev) => [...prev, { role: "ai", text: replyText, citations: res.citations }]);
+      await api.sendChatMessageStream(
+        caseId,
+        userMsg,
+        (chunk) => {
+          setMessages((prev) => {
+            const next = [...prev];
+            const last = next[next.length - 1];
+            if (last && last.role === "ai") {
+              return [
+                ...next.slice(0, -1),
+                { ...last, text: last.text + chunk },
+              ];
+            }
+            return next;
+          });
+        },
+        (sources) => {
+          setMessages((prev) => {
+            const next = [...prev];
+            const last = next[next.length - 1];
+            if (last && last.role === "ai") {
+              const formattedCitations = (sources || []).map((s: any) => ({
+                act: s.act || s.title || "Legal Reference",
+                section: s.section || "",
+                source_url: s.source_url || "",
+              }));
+              return [
+                ...next.slice(0, -1),
+                { ...last, citations: formattedCitations },
+              ];
+            }
+            return next;
+          });
+        }
+      );
     } catch (e) {
       console.error("Chat error:", e);
-      setMessages((prev) => [...prev, { role: "ai", text: e instanceof Error ? e.message : "The legal research service is unavailable. Please try again when the backend dependencies are ready." }]);
+      setMessages((prev) => {
+        const next = [...prev];
+        const last = next[next.length - 1];
+        const errorMsg = e instanceof Error ? e.message : "The legal research service is unavailable. Please try again when the backend dependencies are ready.";
+        if (last && last.role === "ai" && !last.text) {
+          return [
+            ...next.slice(0, -1),
+            { ...last, text: errorMsg },
+          ];
+        }
+        return [...prev, { role: "ai", text: errorMsg }];
+      });
     } finally {
       setSending(false);
     }
@@ -1046,7 +1093,7 @@ export default function CaseWorkspace({ params }: { params: Promise<{ caseId: st
                   </motion.div>
                 ))}
 
-                {sending && (
+                {sending && (!messages[messages.length - 1] || messages[messages.length - 1].role !== "ai" || !messages[messages.length - 1].text) && (
                   <div className="flex justify-start">
                     <div className="bg-white border border-slate-200 text-slate-500 rounded-2xl rounded-bl-none px-5 py-3 text-xs shadow-sm flex items-center gap-2">
                       <Loader2 className="size-3.5 animate-spin text-[#D7AE56]" />
