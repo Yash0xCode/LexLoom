@@ -92,12 +92,13 @@ class OllamaClient:
     # ---- model management -------------------------------------------------
 
     def is_available(self) -> bool:
-        """Return True if Ollama daemon is reachable. Auto-starts daemon if not running."""
+        """Return True if Ollama daemon is reachable and has at least one model ready. Auto-starts daemon if not running."""
         try:
             url = f"{self.base_url}/api/tags"
             with urllib.request.urlopen(url, timeout=3) as resp:
-                _ = resp.read()
-                return True
+                data = json.loads(resp.read().decode("utf-8"))
+                models = [m.get("name", "") for m in data.get("models", [])]
+                return len(models) > 0
         except Exception:
             # Attempt to auto-start local Ollama binary on Windows
             try:
@@ -121,8 +122,9 @@ class OllamaClient:
                     time.sleep(2.0)
                     url = f"{self.base_url}/api/tags"
                     with urllib.request.urlopen(url, timeout=3) as resp:
-                        _ = resp.read()
-                        return True
+                        data = json.loads(resp.read().decode("utf-8"))
+                        models = [m.get("name", "") for m in data.get("models", [])]
+                        return len(models) > 0
             except Exception as start_err:
                 logger.debug("Ollama auto-start failed: %s", start_err)
             return False

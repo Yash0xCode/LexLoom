@@ -78,6 +78,42 @@
         "forum": "Legal Notice -> Rent Authority -> Consumer Forum / Civil Court",
         "remedy": "Full refund with interest and costs"
       }
+    },
+    {
+      "chapter": "Model Tenancy Act, 2021 — Chapter V Protection of Essential Services",
+      "section_number": "20",
+      "title": "Withholding essential supply or services strictly prohibited — Landlord cannot cut electricity or water",
+      "text": "Under Section 20 of the Model Tenancy Act, 2021, no landlord or property manager shall, either by himself or through any person acting on his behalf, withhold or suspend any essential supply or service enjoyed by the tenant in the premises occupied by him, whether on grounds of non-payment of rent, security deposit dispute, or any other disagreement. Essential services include electricity, water supply, piped gas, sanitation, lift services, and staircase lighting. If a landlord cuts off electricity or water, the tenant can make an urgent application to the Rent Authority under Section 20(2). The Rent Authority may pass an interim order directing immediate restoration of the essential services within 24 hours and can impose monetary compensation on the landlord payable to the tenant.",
+      "metadata": {
+        "domain": "tenancy_law",
+        "type": "essential_service_protection",
+        "key_principle": "Landlord cannot disconnect electricity or water under any circumstances",
+        "statute": "Model Tenancy Act 2021 Section 20"
+      }
+    },
+    {
+      "chapter": "State Rent Control Acts — Criminal Penalty for Cutting Off Utilities",
+      "section_number": "29 / 45",
+      "title": "Criminal offense and imprisonment for cutting essential services (electricity/water)",
+      "text": "Under Section 29 of the Maharashtra Rent Control Act, 1999 and Section 45 of the Delhi Rent Control Act, 1958, cutting off or withholding essential supply (electricity, water, sanitation) without just and sufficient cause is a cognizable criminal offense punishable with imprisonment up to three months, or fine, or both. The Rent Controller or Judicial Magistrate has summary powers under the Act to order the immediate restoration of the utility connection at the landlord's cost and direct police assistance to ensure compliance.",
+      "metadata": {
+        "domain": "tenancy_law",
+        "type": "criminal_penalty_on_landlord",
+        "statute": "Maharashtra Rent Control Act Section 29 / Delhi Rent Control Act Section 45",
+        "punishment": "Imprisonment up to 3 months or fine"
+      }
+    },
+    {
+      "chapter": "Constitution of India & Specific Relief Act — Protection Against Forced Dispossession",
+      "section_number": "Article 21 & SRA Sec 6",
+      "title": "Fundamental right to electricity and water & summary protection against illegal eviction",
+      "text": "The Supreme Court of India in Chameli Singh v. State of UP and subsequent High Court judgments established that access to electricity, potable water, and shelter are integral components of the Right to Life guaranteed under Article 21 of the Constitution of India. Depriving a tenant of water or electricity violates constitutional rights. Furthermore, under Section 6 of the Specific Relief Act, 1963, a tenant cannot be dispossessed, locked out, or evicted without due process of law. A tenant unlawfully dispossessed can file a summary suit under Section 6 for immediate recovery of possession without needing to establish title.",
+      "metadata": {
+        "domain": "tenancy_law",
+        "type": "constitutional_and_civil_remedy",
+        "statute": "Constitution of India Article 21 & Specific Relief Act Section 6",
+        "remedy": "Immediate restoration of possession and utilities"
+      }
     }
   ]
 }

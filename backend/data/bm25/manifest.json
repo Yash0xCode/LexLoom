@@ -1,20 +1,20 @@
 {
-  "built_at": "2026-10-14T12:04:12Z",
+  "built_at": "2026-11-26T17:20:48Z",
   "corpus_dir": "C:\\Users\\shikh\\LexLuum\\LexLoom\\backend\\data\\corpus",
-  "n_chunks": 52,
+  "n_chunks": 55,
   "n_acts": 7,
   "embedding_model": "BAAI/bge-large-en-v1.5",
   "embedding_dimensions": 1024,
   "bm25_built": true,
-  "qdrant_upserted": 52,
+  "qdrant_upserted": 0,
   "qdrant_collection": "lexloom_legal_statutes",
-  "elapsed_seconds": 176.6,
+  "elapsed_seconds": 10.7,
   "acts_summary": {
     "Bharatiya Nagarik Suraksha Sanhita": 10,
     "Bharatiya Nyaya Sanhita": 15,
     "Bharatiya Sakshya Adhiniyam": 6,
     "Consumer Protection Act": 6,
-    "Indian Tenancy Laws and Transfer of Property Act": 6,
+    "Indian Tenancy Laws and Transfer of Property Act": 9,
     "Information Technology Act": 4,
     "RBI Regulations on Unauthorized Electronic Banking Transactions": 5
   },
@@ -24,6 +24,6 @@
     "criminal_procedure": 10,
     "cyber_law": 4,
     "evidence_law": 6,
-    "tenancy_law": 6
+    "tenancy_law": 9
   }
 }

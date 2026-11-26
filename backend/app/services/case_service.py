@@ -338,6 +338,13 @@ def handle_chat_stream(db: Session, case: Case, message: str):
         pruned_statutes.append(c)
     chunks = pruned_statutes if pruned_statutes else chunks
 
+    # Prioritize chunks matching the case domain (e.g. tenancy_law) so context revolves around the case
+    if getattr(case, "domain", None):
+        domain_str = case.domain.lower()
+        domain_chunks = [c for c in chunks if domain_str in str(getattr(c, "domain", "")).lower() or domain_str in str(getattr(c, "act_name", "")).lower()]
+        other_chunks = [c for c in chunks if c not in domain_chunks]
+        chunks = domain_chunks + other_chunks
+
     # Fast direct DB lookup for case documents / evidence chunks (<5ms)
     try:
         ev_records = (

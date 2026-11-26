@@ -150,6 +150,12 @@ def expand_legal_intent(query: str) -> List[str]:
         queries.append("Model Tenancy Act Section 13 security deposit refund Section 15 landlord maintenance painting")
         queries.append("Consumer Protection Act 2019 deficiency in service refund of rental security deposit")
 
+    # Essential services & utilities (electricity, water, eviction)
+    if any(k in q_lower for k in ["electricity", "water", "utility", "power", "meter", "cut off", "disconnect", "lockout", "evict"]):
+        queries.append("Model Tenancy Act Section 20 withholding essential supply or services electricity water prohibited")
+        queries.append("Maharashtra Rent Control Act Section 29 Delhi Rent Control Act Section 45 cutting essential services")
+        queries.append("Article 21 Constitution fundamental right to electricity water Specific Relief Act Section 6")
+
     # Deduplication while preserving order
     seen = set()
     unique = []

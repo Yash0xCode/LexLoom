@@ -236,10 +236,13 @@ def _generate_fallback_answer(query: str, chunks: list, case_context: Optional[s
     # Check intent categories
     is_notice_draft = any(k in q_lower for k in ["draft", "notice", "demand notice", "legal notice", "send notice", "format", "write a notice", "letter"])
     is_threat = any(k in q_lower for k in ["threat", "threaten", "harass", "intimidation", "abuse", "scared", "blackmail", "danger", "police", "fir", "extort"])
+    case_ctx_lower = (case_context or "").lower()
     is_tenancy = (
-        any("tenancy" in str(getattr(c, "domain", "")).lower() or "property" in str(getattr(c, "act_name", "")).lower() for c in filtered_chunks)
-        or any(k in q_lower for k in ["paint", "landlord", "deposit", "tenant", "rent", "lease", "eviction", "wear and tear"])
+        "tenancy" in case_ctx_lower or "rent" in case_ctx_lower or "landlord" in case_ctx_lower
+        or any("tenancy" in str(getattr(c, "domain", "")).lower() or "property" in str(getattr(c, "act_name", "")).lower() for c in filtered_chunks)
+        or any(k in q_lower for k in ["paint", "landlord", "deposit", "tenant", "rent", "lease", "eviction", "wear and tear", "electricity", "water", "utility"])
     )
+    is_utility_or_eviction = any(k in q_lower for k in ["electricity", "water", "utility", "power", "light", "meter", "disconnect", "cut off", "lockout", "evict", "throw"]) or (is_tenancy and any(k in q_lower for k in ["cut", "stop", "essential", "lock"]))
     is_cyber_banking = any(k in q_lower for k in ["bank", "unauthorized", "debited", "upi", "otp", "cyber", "fraud", "phishing"])
 
     parts = []
@@ -324,6 +327,28 @@ def _generate_fallback_answer(query: str, chunks: list, case_context: Optional[s
             "1. **Send a Formal Demand Notice**: Issue a written demand giving 15 days to refund the full security deposit, explicitly citing Section 108(m) of the Transfer of Property Act, 1882.\n"
             "2. **Approach the Rent Authority / Rent Court**: File a petition under Section 21 of the Model Tenancy Act for recovery of the withheld deposit with statutory interest.\n"
             "3. **File a Consumer Complaint**: Under Section 2(11) of the Consumer Protection Act, 2019, withholding a deposit constitutes deficiency in service. You can file online at **edaakhil.nic.in** claiming the refund with 12–18% interest and compensation."
+        )
+
+    # 4. ESSENTIAL SERVICES (ELECTRICITY / WATER CUT) & ILLEGAL EVICTION
+    elif is_utility_or_eviction:
+        parts.append(
+            "### Legal Conclusion: Disconnecting Electricity or Water is Strictly Illegal Under Indian Law\n\n"
+            "**No**, your landlord **cannot legally cut off electricity, water, or any other essential service**, even if there is an ongoing dispute, unpaid rent, or an expired agreement.\n\n"
+            "#### 1. Statutory Rights & Legal Framework:\n"
+            "• **Model Tenancy Act, 2021 Section 20**: Explicitly provides that no landlord or property manager shall withhold or suspend essential supply or services (electricity, water, sanitation, lift, staircase lighting) enjoyed by the tenant in the premises occupied by him. Cutting off utilities to compel eviction or settlement is strictly prohibited.\n"
+            "• **State Rent Control Acts (e.g., Section 29 Maharashtra Rent Control Act / Section 45 Delhi Rent Control Act)**: Withholding or cutting essential services without just and sufficient cause is a **cognizable criminal offense** punishable with **imprisonment up to 3 months**, fine, or both. The Rent Controller or Judicial Magistrate has summary powers to direct immediate reconnection at the landlord's cost.\n"
+            "• **Constitution of India Article 21 (Right to Life)**: The Supreme Court (*Chameli Singh v. State of UP*) and various High Courts have established that access to electricity, potable water, and shelter are integral components of the fundamental Right to Life under Article 21. Depriving a resident of water or power violates basic constitutional rights.\n"
+            "• **Specific Relief Act, 1963 Section 6**: A landlord cannot dispossess a tenant or lock the premises through coercive self-help measures without an order from a competent court. If locked out, the tenant can file a summary suit under Section 6 for immediate recovery of possession without needing to establish title.\n"
+            "• **Bharatiya Nyaya Sanhita, 2023 Sections 351 (Criminal Intimidation) & 329 (Criminal Trespass)**: Using threats, entering premises forcibly, or tampering with electricity/water meters to harass a tenant attracts criminal prosecution.\n\n"
+            "#### 2. Evidentiary Requirements:\n"
+            "• Photograph or video recording of the severed wire, turned-off valve, or meter tamper.\n"
+            "• Proof of regular payment of electricity/water bills or rent receipts.\n"
+            "• Contemporaneous WhatsApp messages, emails, or call recordings showing the landlord's refusal or threats.\n\n"
+            "#### 3. Immediate Action Plan:\n"
+            "1. **Emergency Police Intervention (Dial 112)**: Call 112 immediately to report illegal deprivation of essential utilities and seek a police patrol to prevent unlawful dispossession.\n"
+            "2. **Emergency Petition before Rent Authority / Magistrate**: Under Section 20(2) of the Model Tenancy Act (or Section 29/45 of State Rent Control Acts), file an urgent interim application. The Rent Authority can order restoration of electricity/water within **24 hours** and levy heavy penalties on the landlord.\n"
+            "3. **File a Police Complaint / FIR under Section 173 BNSS**: Lodge a formal written complaint at the local police station for criminal intimidation, wrongful restraint, and unauthorized interference with public utility services.\n"
+            "4. **Consumer Forum / Civil Injunction**: File a complaint under Section 2(11) of the Consumer Protection Act, 2019 for deficiency in service, claiming damages and compensation for mental agony."
         )
 
     # 4. CYBER FRAUD / BANKING DISPUTE
